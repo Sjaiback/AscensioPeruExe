@@ -1,0 +1,45 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-box-seam-fill"></i> Productos</h4>
+  <a class="btn btn-primary" href="/productos/nuevo"><i class="bi bi-plus-lg"></i> Nuevo producto</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body py-2">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-8">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, nombre, SKU o familia...">
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+      <a class="btn btn-outline-secondary" href="/productos"><i class="bi bi-x"></i> Limpiar</a>
+    </div>
+  </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>Código</th><th>Nombre comercial</th><th>Familia</th><th>Unidad</th><th>SKU</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {{ range .Rows }}
+      <tr>
+        <td><a href="/productos/{{ .codigo_producto }}">{{ .codigo_producto }}</a></td>
+        <td>{{ .nombre_comercial }}</td>
+        <td>{{ .familia_nombre }}</td>
+        <td>{{ .unidad_nombre }}</td>
+        <td>{{ .sku_interno }}</td>
+        <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/productos/{{ .codigo_producto }}">Abrir</a>
+        </td>
+      </tr>
+    {{ else }}
+      <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron productos</td></tr>
+    {{ end }}
+    </tbody>
+  </table>
+  </div>
+</div>
+{{ end }}

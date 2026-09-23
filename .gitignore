@@ -6,6 +6,7 @@
 # Binarios compilados
 Backend-Ascencio/bin/
 Backend-Trazabilidad/bin/
+*.exe
 
 # Datos locales generados en runtime
 Backend-Ascencio/data/

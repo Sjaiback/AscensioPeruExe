@@ -1,0 +1,163 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-archive-fill"></i> {{ .L.codigo_lote }} — {{ if .L.producto_nombre }}{{ .L.producto_nombre }}{{ else }}{{ .L.materia_nombre }}{{ end }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary btn-sm" href="/lotes/{{ .L.codigo_lote }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/lotes"><i class="bi bi-arrow-left"></i> Volver</a>
+  </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="loteTabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-datos">Datos</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stock">Stock / Ubicaciones</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-movs">Movimientos</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-origen">Origen</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-destino">Destino</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-prov">Proveedores</button></li>
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="tab-datos">
+    <div class="card">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3"><strong>Tipo:</strong> <span class="badge text-bg-{{ if eq .L.tipo_lote "PRODUCTO_TERMINADO" }}primary{{ else }}secondary{{ end }}">{{ .L.tipo_lote }}</span></div>
+          <div class="col-md-3"><strong>Estado:</strong> <span class="{{ statusBG .L.estado }}">{{ .L.estado }}</span></div>
+          <div class="col-md-3"><strong>Cantidad inicial:</strong> {{ money .L.cantidad_inicial }}</div>
+          <div class="col-md-3"><strong>Saldo actual:</strong> {{ money .L.saldo_actual }}</div>
+          <div class="col-md-3"><strong>Unidad:</strong> {{ .L.unidad_nombre }}</div>
+          <div class="col-md-3"><strong>Fecha:</strong> {{ dateTf .L.fecha_produccion_recepcion }}</div>
+          {{ if .L.producto_nombre }}
+          <div class="col-md-6"><strong>Producto:</strong> <a href="/productos/{{ .L.codigo_producto }}">{{ .L.codigo_producto }}</a> — {{ .L.producto_nombre }}</div>
+          {{ end }}
+          {{ if .L.materia_nombre }}
+          <div class="col-md-6"><strong>Materia prima:</strong> {{ .L.codigo_materia }} — {{ .L.materia_nombre }}</div>
+          {{ end }}
+        </div>
+      </div>
+    </div>
+    <div class="mt-3">
+      <form method="post" action="/lotes/{{ .L.codigo_lote }}/eliminar" onsubmit="return confirm('¿Eliminar lote? Esta acción no se puede deshacer.')">
+        <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-trash"></i> Eliminar lote</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-stock">
+    <div class="card">
+      <div class="card-header">Stock por ubicación</div>
+      <div class="card-body">
+        {{ if .Ubicaciones }}
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Ubicación</th><th>Cantidad</th><th>Unidad</th></tr></thead>
+          <tbody>
+          {{ range .Ubicaciones }}
+            <tr>
+              <td>{{ .ubicacion_nombre }} ({{ .codigo_ubicacion }})</td>
+              <td>{{ money .cantidad }}</td>
+              <td>{{ .unidad }}</td>
+            </tr>
+          {{ end }}
+          </tbody>
+        </table>
+        {{ else }}
+          <p class="text-muted">Sin stock registrado en ubicaciones.</p>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-movs">
+    <div class="card">
+      <div class="card-header">Movimientos recientes</div>
+      <div class="card-body">
+        {{ if .Movimientos }}
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Sentido</th><th>Ubicación</th><th>Cantidad</th><th>Referencia</th></tr></thead>
+          <tbody>
+          {{ range .Movimientos }}
+            <tr>
+              <td>{{ dateTf .fecha_hora }}</td>
+              <td>{{ .tipo_movimiento }}</td>
+              <td><span class="badge text-bg-{{ if eq .sentido "ENTRADA" }}success{{ else }}warning{{ end }}">{{ .sentido }}</span></td>
+              <td>{{ .ubicacion_nombre }}</td>
+              <td>{{ money .cantidad }}</td>
+              <td>{{ .referencia }}</td>
+            </tr>
+          {{ end }}
+          </tbody>
+        </table>
+        {{ else }}
+          <p class="text-muted">Sin movimientos registrados.</p>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-origen">
+    <div class="card">
+      <div class="card-header">Origen (trazabilidad: de dónde vino)</div>
+      <div class="card-body">
+        {{ if .Origenes }}
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Lote origen</th><th>Cantidad usada</th><th>Unidad</th></tr></thead>
+          <tbody>
+          {{ range .Origenes }}
+            <tr>
+              <td><a href="/lotes/{{ .lote_origen }}">{{ .lote_origen }}</a></td>
+              <td>{{ money .cantidad_usada }}</td>
+              <td>{{ .unidad_codigo }}</td>
+            </tr>
+          {{ end }}
+          </tbody>
+        </table>
+        {{ else }}
+          <p class="text-muted">Este lote no tiene origen registrado.</p>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-destino">
+    <div class="card">
+      <div class="card-header">Destino (lotes que consumen este lote)</div>
+      <div class="card-body">
+        {{ if .Destinos }}
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Lote destino</th><th>Producto destino</th><th>Cantidad usada</th><th>Unidad</th></tr></thead>
+          <tbody>
+          {{ range .Destinos }}
+            <tr>
+              <td><a href="/lotes/{{ .lote_destino }}">{{ .lote_destino }}</a></td>
+              <td>{{ .destino_producto }}</td>
+              <td>{{ money .cantidad_usada }}</td>
+              <td>{{ .unidad_codigo }}</td>
+            </tr>
+          {{ end }}
+          </tbody>
+        </table>
+        {{ else }}
+          <p class="text-muted">Este lote no destino registrado.</p>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-prov">
+    <div class="card">
+      <div class="card-header">Proveedores</div>
+      <div class="card-body">
+        {{ if .Proveedores }}
+        <ul class="list-group list-group-flush">
+        {{ range .Proveedores }}
+          <li class="list-group-item">{{ .codigo_proveedor }} — {{ .razon_social_nombres }}</li>
+        {{ end }}
+        </ul>
+        {{ else }}
+          <p class="text-muted">Sin proveedores asociados.</p>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

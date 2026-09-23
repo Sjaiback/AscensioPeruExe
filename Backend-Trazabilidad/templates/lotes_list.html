@@ -1,0 +1,46 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-archive-fill"></i> Lotes</h4>
+  <a class="btn btn-primary" href="/lotes/nuevo"><i class="bi bi-plus-lg"></i> Nuevo lote</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body py-2">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-8">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, producto, materia o estado...">
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+      <a class="btn btn-outline-secondary" href="/lotes"><i class="bi bi-x"></i> Limpiar</a>
+    </div>
+  </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>Código</th><th>Tipo</th><th>Producto / Materia</th><th>Cant. inicial</th><th>Saldo</th><th>Unidad</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {{ range .Rows }}
+      <tr>
+        <td><a href="/lotes/{{ .codigo_lote }}">{{ .codigo_lote }}</a></td>
+        <td><span class="badge text-bg-{{ if eq .tipo_lote "PRODUCTO_TERMINADO" }}primary{{ else }}secondary{{ end }}">{{ .tipo_lote }}</span></td>
+        <td>{{ if .producto_nombre }}{{ .producto_nombre }}{{ else }}{{ .materia_nombre }}{{ end }}</td>
+        <td>{{ money .cantidad_inicial }}</td>
+        <td>{{ money .saldo_actual }}</td>
+        <td>{{ .unidad_nombre }}</td>
+        <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/lotes/{{ .codigo_lote }}">Abrir</a>
+        </td>
+      </tr>
+    {{ else }}
+      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron lotes</td></tr>
+    {{ end }}
+    </tbody>
+  </table>
+  </div>
+</div>
+{{ end }}

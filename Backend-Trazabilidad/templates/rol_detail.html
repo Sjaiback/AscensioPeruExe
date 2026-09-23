@@ -1,0 +1,98 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-person-badge"></i> Rol {{ .R.codigo_rol }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/roles"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a class="btn btn-primary" href="/roles/{{ .R.codigo_rol }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <form method="post" action="/roles/{{ .R.codigo_rol }}/eliminar" onsubmit="return confirm('¿Eliminar rol?');">
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Datos del rol</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th>Código</th><td>{{ .R.codigo_rol }}</td></tr>
+          <tr><th>Cargo</th><td>{{ .R.cargo_nombre }}</td></tr>
+          <tr><th>Área</th><td>{{ .R.area_nombre }}</td></tr>
+          <tr><th>Reporta a</th><td>
+            {{ if .R.reporta_a_rol }}{{ .R.reporta_a_rol }} <small class="text-muted">({{ .R.reporta_desc }})</small>{{ else }}-{{ end }}
+          </td></tr>
+          <tr><th>Nivel</th><td>{{ .R.nivel }}</td></tr>
+          <tr><th>Descripción</th><td>{{ .R.descripcion }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Responsabilidades clave</div>
+      <div class="card-body">
+        <ul class="mb-0">
+        {{ range .Resps }}
+          <li>{{ .descripcion }}</li>
+        {{ else }}
+          <li class="text-muted">Sin responsabilidades registradas</li>
+        {{ end }}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Documentos del rol</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Documento</th><th>Acción</th></tr></thead>
+        <tbody>
+        {{ range .Docs }}
+          <tr><td>{{ .nombre }}</td>
+          <td>{{ if eq .accion "GENERA" }}<span class="badge text-bg-primary">GENERA</span>{{ else }}
+              <span class="badge text-bg-success">VALIDA</span>{{ end }}</td></tr>
+        {{ else }}
+          <tr><td colspan="2" class="text-muted text-center">Sin documentos asignados</td></tr>
+        {{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header">Trabajadores asignados</div>
+          <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Código</th><th>Nombre</th><th>Desde</th></tr></thead>
+            <tbody>
+            {{ range .Asignados }}
+              <tr><td><a href="/trabajadores/{{ .codigo_trabajador }}">{{ .codigo_trabajador }}</a></td>
+              <td>{{ .nombre }}</td><td>{{ datef .fecha_desde }}</td></tr>
+            {{ else }}<tr><td colspan="3" class="text-muted text-center">Nadie asignado</td></tr>{{ end }}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header">Reemplazos</div>
+          <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Código</th><th>Nombre</th><th>Prioridad</th></tr></thead>
+            <tbody>
+            {{ range .Reemplazos }}
+              <tr><td>{{ .codigo_trabajador_reemplazo }}</td><td>{{ .nombre }}</td><td>{{ .prioridad }}</td></tr>
+            {{ else }}<tr><td colspan="3" class="text-muted text-center">Sin reemplazos</td></tr>{{ end }}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

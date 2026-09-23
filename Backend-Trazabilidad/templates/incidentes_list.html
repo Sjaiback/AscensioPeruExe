@@ -1,0 +1,46 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Reporte de incidentes</h4>
+  <a class="btn btn-primary" href="/incidentes/nuevo"><i class="bi bi-plus-lg"></i> Nuevo incidente</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body py-2">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-8">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, descripción o estado...">
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+      <a class="btn btn-outline-secondary" href="/incidentes"><i class="bi bi-x"></i> Limpiar</a>
+    </div>
+  </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>N°</th><th>Código</th><th>Tipo</th><th>Fecha y hora</th><th>Descripción</th><th>Responsable</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {{ range .Rows }}
+      <tr>
+        <td>{{ .id_incidente }}</td>
+        <td><a href="/incidentes/{{ .id_incidente }}">{{ .codigo_incidente }}</a></td>
+        <td>{{ .tipo_incidente }}</td>
+        <td>{{ dateTf .fecha_incidente }}</td>
+        <td class="text-truncate" style="max-width:260px">{{ .descripcion }}</td>
+        <td>{{ .responsable_nombre }}</td>
+        <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/incidentes/{{ .id_incidente }}">Abrir</a>
+        </td>
+      </tr>
+    {{ else }}
+      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron incidentes</td></tr>
+    {{ end }}
+    </tbody>
+  </table>
+  </div>
+</div>
+{{ end }}

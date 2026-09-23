@@ -1,0 +1,141 @@
+package main
+
+import (
+	"database/sql"
+	"log"
+	"net/http"
+	"os"
+)
+
+func main() {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		dsn = "postgres://postgres:Sebas0203@localhost:5432/CRM_Ascencio?sslmode=disable"
+	}
+
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		log.Fatal("error abriendo la BDD: ", err)
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		log.Fatal("error al conectar: ", err)
+	}
+
+	tpl, err := parseTemplates()
+	if err != nil {
+		log.Fatal("error cargando plantillas: ", err)
+	}
+
+	app := &App{db: &RebindDB{DB: db}, tpl: tpl}
+	if err := app.migrate(); err != nil {
+		log.Fatal("error migrando esquema: ", err)
+	}
+
+	mux := http.NewServeMux()
+
+	// ── Dashboard ──
+	mux.HandleFunc("GET /", app.hDashboard)
+
+	// ── Trabajadores ──
+	mux.HandleFunc("GET /trabajadores", app.hTrabajadoresList)
+	mux.HandleFunc("GET /trabajadores/nuevo", app.hTrabajadorNuevoForm)
+	mux.HandleFunc("POST /trabajadores/nuevo", app.hTrabajadorNuevoSave)
+	mux.HandleFunc("GET /trabajadores/{id}", app.hTrabajadorDetail)
+	mux.HandleFunc("GET /trabajadores/{id}/editar", app.hTrabajadorEditForm)
+	mux.HandleFunc("POST /trabajadores/{id}/editar", app.hTrabajadorEditSave)
+	mux.HandleFunc("POST /trabajadores/{id}/eliminar", app.hTrabajadorDelete)
+
+	// ── Roles ──
+	mux.HandleFunc("GET /roles", app.hRolesList)
+	mux.HandleFunc("GET /roles/nuevo", app.hRolNuevoForm)
+	mux.HandleFunc("POST /roles/nuevo", app.hRolNuevoSave)
+	mux.HandleFunc("GET /roles/{id}", app.hRolDetail)
+	mux.HandleFunc("GET /roles/{id}/editar", app.hRolEditForm)
+	mux.HandleFunc("POST /roles/{id}/editar", app.hRolEditSave)
+	mux.HandleFunc("POST /roles/{id}/eliminar", app.hRolDelete)
+
+	// ── Reportes de incidentes ──
+	mux.HandleFunc("GET /incidentes", app.hIncidentesList)
+	mux.HandleFunc("GET /incidentes/nuevo", app.hIncidenteNuevoForm)
+	mux.HandleFunc("POST /incidentes/nuevo", app.hIncidenteNuevoSave)
+	mux.HandleFunc("GET /incidentes/{id}", app.hIncidenteDetail)
+	mux.HandleFunc("GET /incidentes/{id}/editar", app.hIncidenteEditForm)
+	mux.HandleFunc("POST /incidentes/{id}/editar", app.hIncidenteEditSave)
+	mux.HandleFunc("POST /incidentes/{id}/eliminar", app.hIncidenteDelete)
+
+	// ── Proveedores ──
+	mux.HandleFunc("GET /proveedores", app.hProveedoresList)
+	mux.HandleFunc("GET /proveedores/nuevo", app.hProveedorNuevoForm)
+	mux.HandleFunc("POST /proveedores/nuevo", app.hProveedorNuevoSave)
+	mux.HandleFunc("GET /proveedores/{id}", app.hProveedorDetail)
+	mux.HandleFunc("GET /proveedores/{id}/editar", app.hProveedorEditForm)
+	mux.HandleFunc("POST /proveedores/{id}/editar", app.hProveedorEditSave)
+	mux.HandleFunc("POST /proveedores/{id}/eliminar", app.hProveedorDelete)
+
+	// ── Clientes ──
+	mux.HandleFunc("GET /clientes", app.hClientesList)
+	mux.HandleFunc("GET /clientes/nuevo", app.hClienteNuevoForm)
+	mux.HandleFunc("POST /clientes/nuevo", app.hClienteNuevoSave)
+	mux.HandleFunc("GET /clientes/{id}", app.hClienteDetail)
+	mux.HandleFunc("GET /clientes/{id}/editar", app.hClienteEditForm)
+	mux.HandleFunc("POST /clientes/{id}/editar", app.hClienteEditSave)
+	mux.HandleFunc("POST /clientes/{id}/eliminar", app.hClienteDelete)
+
+	// ── Productos ──
+	mux.HandleFunc("GET /productos", app.hProductosList)
+	mux.HandleFunc("GET /productos/nuevo", app.hProductoNuevoForm)
+	mux.HandleFunc("POST /productos/nuevo", app.hProductoNuevoSave)
+	mux.HandleFunc("GET /productos/{id}", app.hProductoDetail)
+	mux.HandleFunc("GET /productos/{id}/editar", app.hProductoEditForm)
+	mux.HandleFunc("POST /productos/{id}/editar", app.hProductoEditSave)
+	mux.HandleFunc("POST /productos/{id}/eliminar", app.hProductoDelete)
+	mux.HandleFunc("GET /productos/{id}/publicar", app.hProductoPublicarForm)
+	mux.HandleFunc("POST /productos/{id}/publicar", app.hProductoPublicarSave)
+	mux.HandleFunc("POST /productos/{id}/quitar-web", app.hProductoQuitarWeb)
+
+	// ── Pedidos ──
+	mux.HandleFunc("GET /pedidos", app.hPedidosList)
+	mux.HandleFunc("GET /pedidos/nuevo", app.hPedidoNuevoForm)
+	mux.HandleFunc("POST /pedidos/nuevo", app.hPedidoNuevoSave)
+	mux.HandleFunc("GET /pedidos/{id}", app.hPedidoDetail)
+	mux.HandleFunc("GET /pedidos/{id}/editar", app.hPedidoEditForm)
+	mux.HandleFunc("POST /pedidos/{id}/editar", app.hPedidoEditSave)
+	mux.HandleFunc("POST /pedidos/{id}/eliminar", app.hPedidoDelete)
+
+	// ── Lotes ──
+	mux.HandleFunc("GET /lotes", app.hLotesList)
+	mux.HandleFunc("GET /lotes/nuevo", app.hLoteNuevoForm)
+	mux.HandleFunc("POST /lotes/nuevo", app.hLoteNuevoSave)
+	mux.HandleFunc("GET /lotes/{id}", app.hLoteDetail)
+	mux.HandleFunc("GET /lotes/{id}/editar", app.hLoteEditForm)
+	mux.HandleFunc("POST /lotes/{id}/editar", app.hLoteEditSave)
+	mux.HandleFunc("POST /lotes/{id}/eliminar", app.hLoteDelete)
+
+	// ── Compras ──
+	mux.HandleFunc("GET /compras", app.hComprasList)
+	mux.HandleFunc("GET /compras/nuevo", app.hCompraNuevoForm)
+	mux.HandleFunc("POST /compras/nuevo", app.hCompraNuevoSave)
+	mux.HandleFunc("GET /compras/{id}", app.hCompraDetail)
+	mux.HandleFunc("GET /compras/{id}/editar", app.hCompraEditForm)
+	mux.HandleFunc("POST /compras/{id}/editar", app.hCompraEditSave)
+	mux.HandleFunc("POST /compras/{id}/eliminar", app.hCompraDelete)
+
+	// ── Pagos ──
+	mux.HandleFunc("GET /pagos", app.hPagosList)
+	mux.HandleFunc("GET /pagos/nuevo", app.hPagoNuevoForm)
+	mux.HandleFunc("POST /pagos/nuevo", app.hPagoNuevoSave)
+	mux.HandleFunc("GET /pagos/{id}", app.hPagoDetail)
+	mux.HandleFunc("GET /pagos/{id}/editar", app.hPagoEditForm)
+	mux.HandleFunc("POST /pagos/{id}/editar", app.hPagoEditSave)
+	mux.HandleFunc("POST /pagos/{id}/eliminar", app.hPagoDelete)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "5000"
+	}
+	log.Printf("Servidor corriendo en http://localhost:%s", port)
+	if err := http.ListenAndServe(":"+port, mux); err != nil {
+		log.Fatal(err)
+	}
+}

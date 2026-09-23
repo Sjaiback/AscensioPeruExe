@@ -1,0 +1,155 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-box-seam"></i> {{ if eq .Mode "editar" }}Editar producto {{ .P.codigo_producto }}{{ else }}Agregar producto{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/productos"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="row g-3">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">Datos del producto</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label">Nombre comercial *</label>
+            <input type="text" name="nombre_comercial" value="{{ if eq .Mode "editar" }}{{ .P.nombre_comercial }}{{ end }}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Familia</label>
+            <select name="familia_codigo" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $fc := .P.familia_codigo }}
+              {{ range .Familias }}
+                <option value="{{ .Value }}" {{ if eq .Value $fc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Unidad inventario *</label>
+            <select name="unidad_inventario" class="form-select" required>
+              <option value="">-- Seleccionar --</option>
+              {{ $uc := .P.unidad_inventario }}
+              {{ range .Unidades }}
+                <option value="{{ .Value }}" {{ if eq .Value $uc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {{ $es := .P.estado }}
+              <option value="DESARROLLO" {{ if eq $es "DESARROLLO" }}selected{{ end }}>DESARROLLO</option>
+              <option value="ACTIVO" {{ if eq $es "ACTIVO" }}selected{{ end }}>ACTIVO</option>
+              <option value="DESCONTINUADO" {{ if eq $es "DESCONTINUADO" }}selected{{ end }}>DESCONTINUADO</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Colección / Temporada</label>
+            <input type="text" name="coleccion_temporada" value="{{ if eq .Mode "editar" }}{{ .P.coleccion_temporada }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">SKU interno</label>
+            <input type="text" name="sku_interno" value="{{ if eq .Mode "editar" }}{{ .P.sku_interno }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Fecha de alta</label>
+            <input type="date" name="fecha_alta" value="{{ if eq .Mode "editar" }}{{ datef .P.fecha_alta }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Responsable catálogo</label>
+            <select name="responsable_catalogo" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $rc := .P.responsable_catalogo }}
+              {{ range .Responsables }}
+                <option value="{{ .Value }}" {{ if eq .Value $rc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">Ficha técnica</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Título / Calibre hilo</label>
+            <input type="text" name="titulo_calibre_hilo" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.titulo_calibre_hilo }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Tejido / Estructura</label>
+            <input type="text" name="tejido_estructura" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.tejido_estructura }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Color / Variante</label>
+            <input type="text" name="color_variante" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.color_variante }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Dimensiones / Medidas</label>
+            <input type="text" name="dimensiones_medidas" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.dimensiones_medidas }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Peso referencial</label>
+            <input type="number" name="peso_referencial" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.peso_referencial }}{{ end }}" class="form-control" step="0.01" min="0">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Unidad peso</label>
+            <select name="unidad_peso" class="form-select">
+              <option value="">--</option>
+              {{ $up := strval .Ficha.unidad_peso }}
+              {{ range .Unidades }}
+                <option value="{{ .Value }}" {{ if eq .Value $up }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Acabados</label>
+            <input type="text" name="acabados" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.acabados }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Empaque</label>
+            <input type="text" name="empaque" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.empaque }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Especificaciones de calidad</label>
+            <textarea name="especificaciones_calidad" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ strval .Ficha.especificaciones_calidad }}{{ end }}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">Composición (hilados)</div>
+      <div class="card-body">
+        <small class="text-muted d-block mb-3">Porcentajes por materia prima (deben sumar ~100%)</small>
+        {{ range .Materias }}
+        <div class="mb-2">
+          <label class="form-label fw-semibold small">{{ .nombre }} ({{ .codigo_materia }})</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="pct_{{ .codigo_materia }}" value="{{ index $.Comp .codigo_materia }}" class="form-control" step="0.1" min="0" max="100" placeholder="%">
+            <div class="input-group-text">
+              <input class="form-check-input mt-0" type="checkbox" name="principal_{{ .codigo_materia }}" value="1"
+                {{ if index $.CompPrincipal .codigo_materia }}checked{{ end }} title="Principal">
+            </div>
+          </div>
+        </div>
+        {{ else }}
+          <div class="text-muted small">No hay materias primas cargadas.</div>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Guardar producto</button>
+    <a class="btn btn-outline-secondary" href="/productos">Cancelar</a>
+  </div>
+</form>
+{{ end }}

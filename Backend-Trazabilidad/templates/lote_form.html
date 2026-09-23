@@ -1,0 +1,113 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-archive"></i> {{ if eq .Mode "editar" }}Editar lote {{ .L.codigo_lote }}{{ else }}Agregar lote{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/lotes"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="row g-3">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">Datos del lote</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .L.codigo_lote }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Tipo de lote *</label>
+            <select name="tipo_lote" class="form-select" required id="tipoLote">
+              <option value="PRODUCTO_TERMINADO" {{ if eq (strval .L.tipo_lote) "PRODUCTO_TERMINADO" }}selected{{ end }}>PRODUCTO TERMINADO</option>
+              <option value="MATERIA_PRIMA" {{ if eq (strval .L.tipo_lote) "MATERIA_PRIMA" }}selected{{ end }}>MATERIA PRIMA</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {{ $es := .L.estado }}
+              <option value="DISPONIBLE" {{ if eq $es "DISPONIBLE" }}selected{{ end }}>DISPONIBLE</option>
+              <option value="RESERVADO" {{ if eq $es "RESERVADO" }}selected{{ end }}>RESERVADO</option>
+              <option value="DESPACHADO" {{ if eq $es "DESPACHADO" }}selected{{ end }}>DESPACHADO</option>
+              <option value="CUARENTENA" {{ if eq $es "CUARENTENA" }}selected{{ end }}>CUARENTENA</option>
+              <option value="BLOQUEADO" {{ if eq $es "BLOQUEADO" }}selected{{ end }}>BLOQUEADO</option>
+            </select>
+          </div>
+          <div class="col-md-6 div-producto">
+            <label class="form-label">Producto</label>
+            <select name="codigo_producto" class="form-select">
+              <option value="">-- Seleccionar producto --</option>
+              {{ $pc := .L.codigo_producto }}
+              {{ range .Productos }}
+                <option value="{{ .Value }}" {{ if eq .Value $pc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-6 div-materia" style="display:none">
+            <label class="form-label">Materia prima</label>
+            <select name="codigo_materia" class="form-select">
+              <option value="">-- Seleccionar materia --</option>
+              {{ $mc := .L.codigo_materia }}
+              {{ range .Materias }}
+                <option value="{{ .Value }}" {{ if eq .Value $mc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Fecha producción / recepción</label>
+            <input type="datetime-local" name="fecha_produccion_recepcion" value="{{ if eq .Mode "editar" }}{{ dateTf .L.fecha_produccion_recepcion }}{{ else }}{{ .Now }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Cantidad inicial *</label>
+            <input type="number" name="cantidad_inicial" value="{{ if eq .Mode "editar" }}{{ strval .L.cantidad_inicial }}{{ end }}" class="form-control" step="0.01" min="0.01" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Unidad *</label>
+            <select name="unidad_codigo" class="form-select" required>
+              <option value="">-- Seleccionar --</option>
+              {{ $uc := .L.unidad_codigo }}
+              {{ range .Unidades }}
+                <option value="{{ .Value }}" {{ if eq .Value $uc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">Proveedores del lote</div>
+      <div class="card-body">
+        {{ range .ProveedoresOpc }}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="proveedores" value="{{ .Value }}" id="prov-{{ .Value }}"
+            {{ if index $.ProvSel .Value }}checked{{ end }}>
+          <label class="form-check-label small" for="prov-{{ .Value }}">{{ .Label }}</label>
+        </div>
+        {{ else }}
+          <div class="text-muted small">No hay proveedores cargados.</div>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Guardar lote</button>
+    <a class="btn btn-outline-secondary" href="/lotes">Cancelar</a>
+  </div>
+</form>
+
+<script>
+document.getElementById('tipoLote').addEventListener('change', function(){
+  var esPT = this.value === 'PRODUCTO_TERMINADO';
+  document.querySelector('.div-producto').style.display = esPT ? '' : 'none';
+  document.querySelector('.div-materia').style.display = esPT ? 'none' : '';
+});
+// Inicializar al cargar
+(function(){
+  var sel = document.getElementById('tipoLote');
+  if(sel) sel.dispatchEvent(new Event('change'));
+})();
+</script>
+{{ end }}

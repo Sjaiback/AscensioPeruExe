@@ -1,0 +1,8 @@
+bin
+logs
+.env
+.env.local
+*.log
+trazabilidad.db
+__pycache__
+*.pyc

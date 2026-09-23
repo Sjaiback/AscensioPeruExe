@@ -1,0 +1,85 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-exclamation-triangle-fill"></i> {{ if eq .Mode "editar" }}Editar incidente #{{ .I.id_incidente }}{{ else }}Registrar incidente{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/incidentes"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+  <form method="post" class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <input type="text" name="codigo" value="{{ if .I.codigo_incidente }}{{ .I.codigo_incidente }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control"
+        {{ if eq .Mode "editar" }}readonly disabled{{ else }}readonly{{ end }}>
+      {{ if eq .Mode "editar" }}<input type="hidden" name="codigo" value="{{ .I.codigo_incidente }}">{{ end }}
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Módulo</label>
+      <select name="modulo" class="form-select">
+        {{ $mod := .I.modulo }}
+        <option value="SEGURIDAD" {{ if eq $mod "SEGURIDAD" }}selected{{ end }}>SEGURIDAD</option>
+        <option value="CALIDAD" {{ if eq $mod "CALIDAD" }}selected{{ end }}>CALIDAD</option>
+        <option value="PRODUCCION" {{ if eq $mod "PRODUCCION" }}selected{{ end }}>PRODUCCIÓN</option>
+        <option value="LOGISTICA" {{ if eq $mod "LOGISTICA" }}selected{{ end }}>LOGÍSTICA</option>
+        <option value="RRHH" {{ if eq $mod "RRHH" }}selected{{ end }}>RRHH</option>
+        <option value="OTROS" {{ if eq $mod "OTROS" }}selected{{ end }}>OTROS</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Tipo de incidente</label>
+      <select name="tipo_incidente" class="form-select">
+        {{ $tip := .I.tipo_incidente }}
+        <option value="ACCIDENTE_LABORAL" {{ if eq $tip "ACCIDENTE_LABORAL" }}selected{{ end }}>Accidente laboral</option>
+        <option value="ACCIDENTE_EN_ITINERE" {{ if eq $tip "ACCIDENTE_EN_ITINERE" }}selected{{ end }}>Accidente en itinere</option>
+        <option value="INCENDIO" {{ if eq $tip "INCENDIO" }}selected{{ end }}>Incendio</option>
+        <option value="DANO_EQUIPO" {{ if eq $tip "DANO_EQUIPO" }}selected{{ end }}>Daño a equipo</option>
+        <option value="DERRAME" {{ if eq $tip "DERRAME" }}selected{{ end }}>Derrame</option>
+        <option value="ACTOS_INSEGUROS" {{ if eq $tip "ACTOS_INSEGUROS" }}selected{{ end }}>Actos inseguros</option>
+        <option value="CONDICION_INSEGURA" {{ if eq $tip "CONDICION_INSEGURA" }}selected{{ end }}>Condición insegura</option>
+        <option value="OBSERVADO" {{ if eq $tip "OBSERVADO" }}selected{{ end }}>Observado</option>
+        <option value="OTRO" {{ if eq $tip "OTRO" }}selected{{ end }}>Otro</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Estado</label>
+      <select name="estado" class="form-select">
+        {{ $est := .I.estado }}
+        <option value="OBSERVADO" {{ if eq $est "OBSERVADO" }}selected{{ end }}>OBSERVADO</option>
+        <option value="EN_INVESTIGACION" {{ if eq $est "EN_INVESTIGACION" }}selected{{ end }}>EN INVESTIGACIÓN</option>
+        <option value="ATENDIDO" {{ if eq $est "ATENDIDO" }}selected{{ end }}>ATENDIDO</option>
+        <option value="RESUELTO" {{ if eq $est "RESUELTO" }}selected{{ end }}>RESUELTO</option>
+        <option value="CERRADO" {{ if eq $est "CERRADO" }}selected{{ end }}>CERRADO</option>
+        <option value="CANCELADO" {{ if eq $est "CANCELADO" }}selected{{ end }}>CANCELADO</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label fw-semibold">Fecha y hora (automática)</label>
+      <input type="text" name="fecha_incidente" value="{{ if .I.fecha_incidente }}{{ dateTf .I.fecha_incidente }}{{ else }}{{ .Now }}{{ end }}" class="form-control">
+      <div class="form-text">Se llena automáticamente con el día y hora actual. Puede ajustarla si lo necesita.</div>
+    </div>
+    <div class="col-md-8">
+      <label class="form-label">Responsable</label>
+      <select name="responsable" class="form-select">
+        <option value="">-- Sin asignar --</option>
+        {{ $resp := .I.responsable }}
+        {{ range .Responsables }}
+          <option value="{{ .Value }}" {{ if eq .Value $resp }}selected{{ end }}>{{ .Label }}</option>
+        {{ end }}
+      </select>
+    </div>
+    <div class="col-12">
+      <label class="form-label fw-semibold">Descripción de lo ocurrido</label>
+      <textarea name="descripcion" class="form-control" rows="3" required>{{ .I.descripcion }}</textarea>
+    </div>
+    <div class="col-12">
+      <label class="form-label fw-semibold">Acción realizada</label>
+      <textarea name="accion_realizada" class="form-control" rows="2">{{ .I.accion_realizada }}</textarea>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> {{ if eq .Mode "editar" }}Guardar cambios{{ else }}Registrar incidente{{ end }}</button>
+      <a class="btn btn-outline-secondary" href="/incidentes">Cancelar</a>
+    </div>
+  </form>
+  </div>
+</div>
+{{ end }}

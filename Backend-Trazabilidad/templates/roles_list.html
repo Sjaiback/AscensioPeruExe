@@ -1,0 +1,45 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-person-badge"></i> Roles</h4>
+  <a class="btn btn-primary" href="/roles/nuevo"><i class="bi bi-plus-lg"></i> Agregar rol</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body py-2">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-8">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por rol, cargo o área...">
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+      <a class="btn btn-outline-secondary" href="/roles"><i class="bi bi-x"></i> Limpiar</a>
+    </div>
+  </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>Rol</th><th>Cargo</th><th>Área</th><th>Nivel</th><th>Responsab.</th><th>Docs</th><th></th></tr></thead>
+    <tbody>
+    {{ range .Rows }}
+      <tr>
+        <td><a href="/roles/{{ .codigo_rol }}">{{ .codigo_rol }}</a></td>
+        <td>{{ .cargo }}</td>
+        <td>{{ .area }}</td>
+        <td>{{ .nivel }}</td>
+        <td>{{ .n_resp }}</td>
+        <td>{{ .n_docs }}</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/roles/{{ .codigo_rol }}">Abrir</a>
+        </td>
+      </tr>
+    {{ else }}
+      <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron roles</td></tr>
+    {{ end }}
+    </tbody>
+  </table>
+  </div>
+</div>
+{{ end }}

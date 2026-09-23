@@ -1,0 +1,338 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+func (a *App) hProductosList(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	buscar := r.URL.Query().Get("buscar")
+	sqlStr := `SELECT p.codigo_producto, p.nombre_comercial, p.familia_codigo, p.estado,
+		p.sku_interno, p.fecha_alta, COALESCE(fp.nombre,'') AS familia_nombre,
+		COALESCE(u.nombre,'') AS unidad_nombre
+		FROM productos p
+		LEFT JOIN familias_producto fp ON fp.codigo=p.familia_codigo
+		LEFT JOIN unidades_medida u ON u.codigo=p.unidad_inventario`
+	args := []any{}
+	if buscar != "" {
+		sqlStr += ` WHERE p.codigo_producto LIKE ? OR p.nombre_comercial LIKE ? OR p.sku_interno LIKE ? OR p.familia_codigo LIKE ?`
+		b := "%" + buscar + "%"
+		args = append(args, b, b, b, b)
+	}
+	sqlStr += ` ORDER BY p.codigo_producto LIMIT 100`
+	rows, err := qAll(db, sqlStr, args...)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	data := map[string]any{
+		"Active": "/productos", "Nav": nav("/productos"), "Rows": rows, "Buscar": buscar,
+	}
+	a.render(w, r, "productos_list", data)
+}
+
+func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	codigo, _ := nextCode(db, "productos", "codigo_producto", "PRD-")
+	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
+	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
+	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
+	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas ORDER BY codigo_materia")
+
+	data := map[string]any{
+		"Active": "/productos", "Nav": nav("/productos"),
+		"Codigo": codigo, "Familias": familias, "Unidades": unidades,
+		"Responsables": responsables, "Materias": materias,
+		"Mode": "nuevo", "P": map[string]any{},
+		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
+		"Ficha": map[string]any{},
+	}
+	a.render(w, r, "producto_form", data)
+}
+
+func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	if err := r.ParseForm(); err != nil {
+		redirectMsg(w, r, "/productos", "Error de formulario", "danger")
+		return
+	}
+	f := r.PostForm
+	codigo := f.Get("codigo")
+	if codigo == "" {
+		codigo, _ = nextCode(db, "productos", "codigo_producto", "PRD-")
+	}
+	estado := f.Get("estado")
+	if estado == "" {
+		estado = "DESARROLLO"
+	}
+	responsable := f.Get("responsable_catalogo")
+	var respVal any
+	if responsable == "" {
+		respVal = nil
+	} else {
+		respVal = responsable
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
+		return
+	}
+	_, err = tx.Exec(`INSERT INTO productos(codigo_producto,nombre_comercial,familia_codigo,coleccion_temporada,estado,unidad_inventario,sku_interno,fecha_alta,responsable_catalogo)
+		VALUES (?,?,?,?,?,?,?,?,?)`,
+		codigo, f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
+		estado, f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal)
+	if err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/productos/nuevo", "Error al guardar producto: "+err.Error(), "danger")
+		return
+	}
+
+	// Composición: borrar y reinsertar
+	tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, codigo)
+	for _, k := range []string{"ALPACA", "BABY_ALPACA", "MEZCLA", "OTRO"} {
+		pctStr := f.Get("pct_" + k)
+		if pctStr == "" {
+			continue
+		}
+		pct, err := strconv.ParseFloat(pctStr, 64)
+		if err != nil || pct <= 0 {
+			continue
+		}
+		principal := 0
+		if f.Get("principal_"+k) == "1" {
+			principal = 1
+		}
+		_, _ = tx.Exec(`INSERT OR IGNORE INTO producto_composicion(codigo_producto,codigo_materia,porcentaje,es_principal) VALUES (?,?,?,?)`,
+			codigo, k, pct, principal)
+		_, _ = tx.Exec(`UPDATE producto_composicion SET porcentaje=?, es_principal=? WHERE codigo_producto=? AND codigo_materia=?`,
+			pct, principal, codigo, k)
+	}
+
+	// Ficha técnica básica
+	titulo := f.Get("titulo_calibre_hilo")
+	if titulo != "" || f.Get("tejido_estructura") != "" || f.Get("peso_referencial") != "" {
+		peso := 0.0
+		if ps := f.Get("peso_referencial"); ps != "" {
+			peso, _ = strconv.ParseFloat(ps, 64)
+		}
+		_, _ = tx.Exec(`INSERT OR REPLACE INTO producto_ficha_tecnica(codigo_producto,titulo_calibre_hilo,tejido_estructura,color_variante,dimensiones_medidas,peso_referencial,unidad_peso,acabados,empaque,especificaciones_calidad)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			codigo, titulo, f.Get("tejido_estructura"), f.Get("color_variante"),
+			f.Get("dimensiones_medidas"), peso, f.Get("unidad_peso"),
+			f.Get("acabados"), f.Get("empaque"), f.Get("especificaciones_calidad"))
+	}
+
+	if err := tx.Commit(); err != nil {
+		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
+		return
+	}
+	redirectMsg(w, r, "/productos/"+codigo, "Producto creado correctamente", "success")
+}
+
+func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	id := r.PathValue("id")
+	row, err := qOne(db, `SELECT p.*, COALESCE(fp.nombre,'') AS familia_nombre,
+		COALESCE(u.nombre,'') AS unidad_nombre,
+		COALESCE(t.nombres||' '||t.apellidos,'') AS responsable_nombre
+		FROM productos p
+		LEFT JOIN familias_producto fp ON fp.codigo=p.familia_codigo
+		LEFT JOIN unidades_medida u ON u.codigo=p.unidad_inventario
+		LEFT JOIN trabajadores t ON t.codigo_trabajador=p.responsable_catalogo
+		WHERE p.codigo_producto=?`, id)
+	if err != nil {
+		redirectMsg(w, r, "/productos", "Producto no encontrado", "danger")
+		return
+	}
+	composicion, _ := qAll(db, `SELECT pc.codigo_materia, pc.porcentaje, pc.es_principal, mp.nombre AS materia_nombre
+		FROM producto_composicion pc
+		LEFT JOIN materias_primas mp ON mp.codigo_materia=pc.codigo_materia
+		WHERE pc.codigo_producto=? ORDER BY pc.porcentaje DESC`, id)
+	ficha, _ := qOne(db, `SELECT ft.*, COALESCE(up.nombre,'') AS unidad_peso_nombre
+		FROM producto_ficha_tecnica ft
+		LEFT JOIN unidades_medida up ON up.codigo=ft.unidad_peso
+		WHERE ft.codigo_producto=?`, id)
+	if ficha == nil {
+		ficha = map[string]any{}
+	}
+	codigosCliente, _ := qAll(db, "SELECT codigo_cliente, codigo_externo_cliente FROM producto_codigos_cliente WHERE codigo_producto=?", id)
+	documentos, _ := qAll(db, `SELECT id_documento, tipo_documento, codigo_version, ubicacion_referencia, fecha_registro, motivo_cambio, observaciones
+		FROM producto_documentos WHERE codigo_producto=? ORDER BY fecha_registro DESC`, id)
+	proveedores, _ := qAll(db, `SELECT pp.codigo_proveedor, pr.razon_social_nombres
+		FROM proveedor_productos pp
+		LEFT JOIN proveedores pr ON pr.codigo_proveedor=pp.codigo_proveedor
+		WHERE pp.codigo_producto=?`, id)
+	clientesInteres, _ := qAll(db, `SELECT ci.codigo_cliente, cl.razon_social
+		FROM cliente_productos_interes ci
+		LEFT JOIN clientes cl ON cl.codigo_cliente=ci.codigo_cliente
+		WHERE ci.codigo_producto=?`, id)
+
+	publicado := false
+	slugTienda, estadoPub := "", ""
+	if pub, err := qOne(db, `SELECT slug_tienda, estado FROM producto_publicaciones WHERE codigo_producto=?`, id); err == nil && pub != nil {
+		slugTienda = fmt.Sprint(pub["slug_tienda"])
+		estadoPub = fmt.Sprint(pub["estado"])
+		publicado = true
+	}
+	if estadoPub == "retirado" {
+		publicado = false
+	}
+
+	data := map[string]any{
+		"Active": "/productos", "Nav": nav("/productos"), "P": row,
+		"Composicion": composicion, "Ficha": ficha,
+		"CodigosCliente": codigosCliente, "Documentos": documentos,
+		"Proveedores": proveedores, "ClientesInteres": clientesInteres,
+		"Publicado": publicado, "SlugTienda": slugTienda, "EstadoPub": estadoPub,
+	}
+	a.render(w, r, "producto_detail", data)
+}
+
+func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	id := r.PathValue("id")
+	row, err := qOne(db, "SELECT * FROM productos WHERE codigo_producto=?", id)
+	if err != nil {
+		redirectMsg(w, r, "/productos", "Producto no encontrado", "danger")
+		return
+	}
+	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
+	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
+	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
+	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas ORDER BY codigo_materia")
+
+	comp := map[string]string{}
+	if cc, e := qAll(db, "SELECT codigo_materia, porcentaje, es_principal FROM producto_composicion WHERE codigo_producto=?", id); e == nil {
+		for _, c := range cc {
+			comp[strVal(c["codigo_materia"])] = strVal(c["porcentaje"])
+		}
+	}
+	compPrincipal := map[string]bool{}
+	if cc, e := qAll(db, "SELECT codigo_materia FROM producto_composicion WHERE codigo_producto=? AND es_principal=1", id); e == nil {
+		for _, c := range cc {
+			compPrincipal[strVal(c["codigo_materia"])] = true
+		}
+	}
+
+	ficha, _ := qOne(db, "SELECT * FROM producto_ficha_tecnica WHERE codigo_producto=?", id)
+	if ficha == nil {
+		ficha = map[string]any{}
+	}
+
+	data := map[string]any{
+		"Active": "/productos", "Nav": nav("/productos"), "P": row,
+		"Familias": familias, "Unidades": unidades, "Responsables": responsables,
+		"Materias": materias, "Comp": comp, "CompPrincipal": compPrincipal,
+		"Ficha": ficha, "Mode": "editar",
+	}
+	a.render(w, r, "producto_form", data)
+}
+
+func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	id := r.PathValue("id")
+	if err := r.ParseForm(); err != nil {
+		redirectMsg(w, r, "/productos", "Error de formulario", "danger")
+		return
+	}
+	f := r.PostForm
+	responsable := f.Get("responsable_catalogo")
+	var respVal any
+	if responsable == "" {
+		respVal = nil
+	} else {
+		respVal = responsable
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
+		return
+	}
+	_, err = tx.Exec(`UPDATE productos SET nombre_comercial=?, familia_codigo=?, coleccion_temporada=?, estado=?, unidad_inventario=?, sku_interno=?, fecha_alta=?, responsable_catalogo=? WHERE codigo_producto=?`,
+		f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
+		f.Get("estado"), f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal, id)
+	if err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/productos/"+id+"/editar", "Error: "+err.Error(), "danger")
+		return
+	}
+
+	// Composición: borrar y reinsertar
+	tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, id)
+	for _, k := range []string{"ALPACA", "BABY_ALPACA", "MEZCLA", "OTRO"} {
+		pctStr := f.Get("pct_" + k)
+		if pctStr == "" {
+			continue
+		}
+		pct, err := strconv.ParseFloat(pctStr, 64)
+		if err != nil || pct <= 0 {
+			continue
+		}
+		principal := 0
+		if f.Get("principal_"+k) == "1" {
+			principal = 1
+		}
+		_, _ = tx.Exec(`INSERT OR IGNORE INTO producto_composicion(codigo_producto,codigo_materia,porcentaje,es_principal) VALUES (?,?,?,?)`,
+			id, k, pct, principal)
+		_, _ = tx.Exec(`UPDATE producto_composicion SET porcentaje=?, es_principal=? WHERE codigo_producto=? AND codigo_materia=?`,
+			pct, principal, id, k)
+	}
+
+	// Ficha técnica
+	titulo := f.Get("titulo_calibre_hilo")
+	if titulo != "" || f.Get("tejido_estructura") != "" || f.Get("peso_referencial") != "" {
+		peso := 0.0
+		if ps := f.Get("peso_referencial"); ps != "" {
+			peso, _ = strconv.ParseFloat(ps, 64)
+		}
+		_, _ = tx.Exec(`INSERT OR REPLACE INTO producto_ficha_tecnica(codigo_producto,titulo_calibre_hilo,tejido_estructura,color_variante,dimensiones_medidas,peso_referencial,unidad_peso,acabados,empaque,especificaciones_calidad)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			id, titulo, f.Get("tejido_estructura"), f.Get("color_variante"),
+			f.Get("dimensiones_medidas"), peso, f.Get("unidad_peso"),
+			f.Get("acabados"), f.Get("empaque"), f.Get("especificaciones_calidad"))
+	}
+
+	if err := tx.Commit(); err != nil {
+		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
+		return
+	}
+	redirectMsg(w, r, "/productos/"+id, "Producto actualizado", "success")
+}
+
+func (a *App) hProductoDelete(w http.ResponseWriter, r *http.Request) {
+	db := a.db
+	id := r.PathValue("id")
+	var nLotes int
+	_ = db.QueryRow(`SELECT COUNT(*) FROM lotes WHERE codigo_producto=?`, id).Scan(&nLotes)
+	if nLotes > 0 {
+		redirectMsg(w, r, "/productos", "No se puede eliminar: producto tiene "+strconv.Itoa(nLotes)+" lote(s) asociado(s)", "danger")
+		return
+	}
+	tx, err := db.Begin()
+	if err == nil {
+		tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM producto_ficha_tecnica WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM producto_codigos_cliente WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM producto_documentos WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM proveedor_productos WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM cliente_productos_interes WHERE codigo_producto=?`, id)
+		_, err = tx.Exec(`DELETE FROM productos WHERE codigo_producto=?`, id)
+		if err == nil {
+			tx.Commit()
+			redirectMsg(w, r, "/productos", "Producto eliminado", "success")
+			return
+		}
+		tx.Rollback()
+	}
+	redirectMsg(w, r, "/productos", "No se pudo eliminar el producto: "+err.Error(), "danger")
+}
+
+// extrae materiasPrimas del form para composición de forma genérica
+// (no se usa como helper separado, el loops está inline arriba)
+
+func productosTrimSpaces(s string) string {
+	return strings.TrimSpace(s)
+}

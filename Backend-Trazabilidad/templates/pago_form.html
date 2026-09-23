@@ -1,0 +1,211 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-cash-stack"></i> {{ if eq .Mode "editar" }}Editar comprobante {{ .G.codigo_pago }}{{ else }}Nuevo comprobante de pago{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/pagos"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Datos del comprobante</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <input type="text" name="codigo_pago" value="{{ if eq .Mode "editar" }}{{ .G.codigo_pago }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
+            {{ if eq .Mode "editar" }}<input type="hidden" name="codigo_pago" value="{{ .G.codigo_pago }}">{{ end }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Tipo de documento</label>
+            <select name="tipo_documento" class="form-select">
+              {{ $tp := .G.tipo_documento }}
+              <option value="FACTURA" {{ if eq $tp "FACTURA" }}selected{{ end }}>FACTURA</option>
+              <option value="BOLETA" {{ if eq $tp "BOLETA" }}selected{{ end }}>BOLETA</option>
+              <option value="RECIBO" {{ if eq $tp "RECIBO" }}selected{{ end }}>RECIBO</option>
+              <option value="NOTA_CREDITO" {{ if eq $tp "NOTA_CREDITO" }}selected{{ end }}>NOTA CRÉDITO</option>
+              <option value="NOTA_DEBITO" {{ if eq $tp "NOTA_DEBITO" }}selected{{ end }}>NOTA DÉBITO</option>
+              <option value="VOUCHER" {{ if eq $tp "VOUCHER" }}selected{{ end }}>VOUCHER</option>
+              <option value="OTRO" {{ if eq $tp "OTRO" }}selected{{ end }}>OTRO</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Rol contraparte</label>
+            <select name="rol_contraparte" class="form-select">
+              {{ $rl := .G.rol_contraparte }}
+              <option value="EMISOR" {{ if eq $rl "EMISOR" }}selected{{ end }}>EMISOR</option>
+              <option value="RECEPTOR" {{ if eq $rl "RECEPTOR" }}selected{{ end }}>RECEPTOR</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {{ $est := .G.estado }}
+              <option value="EMITIDO" {{ if eq $est "EMITIDO" }}selected{{ end }}>EMITIDO</option>
+              <option value="PAGADO" {{ if eq $est "PAGADO" }}selected{{ end }}>PAGADO</option>
+              <option value="PARCIAL" {{ if eq $est "PARCIAL" }}selected{{ end }}>PARCIAL</option>
+              <option value="ANULADO" {{ if eq $est "ANULADO" }}selected{{ end }}>ANULADO</option>
+              <option value="CONCILIADO" {{ if eq $est "CONCILIADO" }}selected{{ end }}>CONCILIADO</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Serie</label>
+            <input type="text" name="serie" value="{{ .G.serie }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Número</label>
+            <input type="text" name="numero" value="{{ .G.numero }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Fecha de emisión</label>
+            <input type="date" name="fecha_emision" value="{{ if .G.fecha_emision }}{{ datef .G.fecha_emision }}{{ else }}{{ .Hoy }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Fecha de pago</label>
+            <input type="date" name="fecha_pago" value="{{ if .G.fecha_pago }}{{ datef .G.fecha_pago }}{{ else }}{{ .Hoy }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Concepto</label>
+            <input type="text" name="concepto" value="{{ .G.concepto }}" class="form-control">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Base imponible</label>
+            <input type="number" step="0.01" min="0" name="base_imponible" value="{{ .G.base_imponible }}" class="form-control">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Impuestos</label>
+            <input type="number" step="0.01" min="0" name="impuestos" value="{{ .G.impuestos }}" class="form-control">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Monto total</label>
+            <input type="number" step="0.01" min="0" name="monto_total" value="{{ .G.monto_total }}" class="form-control" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Moneda</label>
+            <select name="moneda_codigo" class="form-select">
+              {{ $mon := .G.moneda_codigo }}
+              {{ range .Monedas }}
+                <option value="{{ .Value }}" {{ if eq .Value $mon }}selected{{ end }}>{{ .Value }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Tipo de cambio</label>
+            <input type="number" step="any" min="0" name="tipo_cambio" value="{{ .G.tipo_cambio }}" class="form-control">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Medio de pago</label>
+            <select name="medio_pago" class="form-select">
+              {{ $mp := .G.medio_pago }}
+              <option value="">-- Ninguno --</option>
+              <option value="TRANSFERENCIA" {{ if eq $mp "TRANSFERENCIA" }}selected{{ end }}>TRANSFERENCIA</option>
+              <option value="TARJETA" {{ if eq $mp "TARJETA" }}selected{{ end }}>TARJETA</option>
+              <option value="EFECTIVO" {{ if eq $mp "EFECTIVO" }}selected{{ end }}>EFECTIVO</option>
+              <option value="DEPOSITO" {{ if eq $mp "DEPOSITO" }}selected{{ end }}>DEPÓSITO</option>
+              <option value="YAPE" {{ if eq $mp "YAPE" }}selected{{ end }}>YAPE</option>
+              <option value="OTRO" {{ if eq $mp "OTRO" }}selected{{ end }}>OTRO</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Cuenta bancaria de referencia</label>
+            <input type="text" name="cuenta_referencia_bancaria" value="{{ .G.cuenta_referencia_bancaria }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Responsable del registro</label>
+            <select name="responsable_registro" class="form-select">
+              <option value="">-- Sin asignar --</option>
+              {{ $resp := .G.responsable_registro }}
+              {{ range .Trabajadores }}
+                <option value="{{ .Value }}" {{ if eq .Value $resp }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header">Contraparte y aplicación del pago</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">Aplicar a</label>
+            <select id="aplicar_a" name="aplicar_a" class="form-select" onchange="toggleAplicar()">
+              <option value="PEDIDO" {{ if eq .AplicarA "PEDIDO" }}selected{{ end }}>PEDIDO</option>
+              <option value="COMPRA" {{ if eq .AplicarA "COMPRA" }}selected{{ end }}>COMPRA</option>
+            </select>
+          </div>
+          <div class="col-12" id="row_cliente">
+            <label class="form-label">Cliente (contraparte)</label>
+            <select name="codigo_cliente" class="form-select">
+              <option value="">-- Seleccionar cliente --</option>
+              {{ $cc := .G.codigo_cliente }}
+              {{ range .Clientes }}
+                <option value="{{ .Value }}" {{ if eq .Value $cc }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-12" id="row_proveedor">
+            <label class="form-label">Proveedor (contraparte)</label>
+            <select name="codigo_proveedor" class="form-select">
+              <option value="">-- Seleccionar proveedor --</option>
+              {{ $cp := .G.codigo_proveedor }}
+              {{ range .Proveedores }}
+                <option value="{{ .Value }}" {{ if eq .Value $cp }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-12" id="row_pedido">
+            <label class="form-label">Pedido</label>
+            <select name="codigo_pedido" class="form-select">
+              <option value="">-- Seleccionar pedido --</option>
+              {{ range .Pedidos }}
+                <option value="{{ .Value }}">{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-12" id="row_compra">
+            <label class="form-label">Compra</label>
+            <select name="codigo_compra" class="form-select">
+              <option value="">-- Seleccionar compra --</option>
+              {{ range .Compras }}
+                <option value="{{ .Value }}">{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Monto aplicado</label>
+            <input type="number" step="0.01" min="0" name="monto_aplicado" value="" class="form-control">
+            <div class="form-text">Se crea una aplicación de pago si el monto es mayor a cero.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Fecha de aplicación</label>
+            <input type="date" name="fecha_aplicacion" value="{{ .Hoy }}" class="form-control">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> {{ if eq .Mode "editar" }}Guardar cambios{{ else }}Registrar comprobante{{ end }}</button>
+    <a class="btn btn-outline-secondary" href="/pagos">Cancelar</a>
+  </div>
+</form>
+
+<script>
+function toggleAplicar() {
+  var v = document.getElementById('aplicar_a').value;
+  var ped = document.getElementById('row_pedido');
+  var cmp = document.getElementById('row_compra');
+  var cli = document.getElementById('row_cliente');
+  var prv = document.getElementById('row_proveedor');
+  if (ped) ped.style.display = (v === 'COMPRA') ? 'none' : '';
+  if (cmp) cmp.style.display = (v === 'COMPRA') ? '' : 'none';
+  if (cli) cli.style.display = (v === 'COMPRA') ? 'none' : '';
+  if (prv) prv.style.display = (v === 'COMPRA') ? '' : 'none';
+}
+document.addEventListener('DOMContentLoaded', toggleAplicar);
+</script>
+{{ end }}

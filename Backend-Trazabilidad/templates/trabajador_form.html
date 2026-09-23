@@ -1,0 +1,89 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-people-fill"></i> {{ if eq .Mode "editar" }}Editar trabajador{{ else }}Nuevo trabajador{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/trabajadores"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+  <form method="post" class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <input type="text" name="codigo" value="{{ .T.Codigo }}" class="form-control" readonly>
+    </div>
+    <div class="col-md-4 col-lg-3">
+      <label class="form-label">Nombres</label>
+      <input type="text" name="nombres" value="{{ .T.Nombres }}" class="form-control" required>
+    </div>
+    <div class="col-md-4 col-lg-3">
+      <label class="form-label">Apellidos</label>
+      <input type="text" name="apellidos" value="{{ .T.Apellidos }}" class="form-control" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Estado</label>
+      <select name="estado_actual" class="form-select">
+        <option value="TRABAJA" {{ if eq .T.EstadoActual "TRABAJA" }}selected{{ end }}>TRABAJA</option>
+        <option value="NO_TRABAJA" {{ if eq .T.EstadoActual "NO_TRABAJA" }}selected{{ end }}>NO TRABAJA</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Tipo de vínculo</label>
+      <select name="tipo_vinculo" class="form-select">
+        {{ $tv := .T.TipoVinculo }}
+        <option value="PLANILLA" {{ if eq $tv "PLANILLA" }}selected{{ end }}>Planilla</option>
+        <option value="TERCEROS" {{ if eq $tv "TERCEROS" }}selected{{ end }}>Terceros</option>
+        <option value="PRACTICANTE" {{ if eq $tv "PRACTICANTE" }}selected{{ end }}>Practicante</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Fecha de ingreso</label>
+      <input type="date" name="fecha_ingreso" value="{{ .T.FechaIngreso }}" class="form-control">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Correo canal interno</label>
+      <input type="text" name="correo_canal_interno" value="{{ .T.CorreoCanalInterno }}" class="form-control">
+    </div>
+    <div class="col-12"><hr></div>
+    <div class="col-md-5">
+      <label class="form-label fw-semibold">Cargo asignado</label>
+      <select name="cargo" class="form-select">
+        <option value="">-- Seleccionar cargo --</option>
+        {{ range .Cargos }}
+          <option value="{{ .Value }}" {{ if eq .Value $.T.Cargo }}selected{{ end }}>{{ .Label }}</option>
+        {{ end }}
+      </select>
+      <div class="form-text">Los roles del cargo se muestran abajo.</div>
+    </div>
+    <div class="col-md-7">
+      <label class="form-label fw-semibold">Rol (para la asignación principal)</label>
+      <select name="rol" class="form-select">
+        <option value="">-- (usar cargo seleccionado) --</option>
+        {{ if .RolesOpc }}
+        {{ range .RolesOpc }}
+          <option value="{{ .Value }}" {{ if eq .Value $.T.Rol }}selected{{ end }}>{{ .Label }}</option>
+        {{ end }}
+        {{ end }}
+      </select>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      {{ if eq .Mode "nuevo" }}
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Crear trabajador</button>
+      {{ else }}
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Guardar cambios</button>
+      {{ end }}
+      <a class="btn btn-outline-secondary" href="/trabajadores">Cancelar</a>
+    </div>
+  </form>
+  </div>
+</div>
+
+{{ if and (eq .Mode "editar") .RolesOpc }}
+<div class="card mt-4">
+  <div class="card-header">Asignación de rol principal</div>
+  <div class="card-body text-muted small">
+    Al guardar, la asignación principal del trabajador quedará ligada al rol elegido arriba.
+    Los demás registros de <code>trabajador_roles</code> se mantienen.
+  </div>
+</div>
+{{ end }}
+{{ end }}

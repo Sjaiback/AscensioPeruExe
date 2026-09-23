@@ -1,0 +1,63 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-bag-check"></i> {{ if eq .Mode "editar" }}Editar compra {{ .R.codigo_compra }}{{ else }}Nueva compra{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/compras"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+  <form method="post" class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <input type="text" name="codigo_compra" value="{{ if eq .Mode "editar" }}{{ .R.codigo_compra }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
+      {{ if eq .Mode "editar" }}<input type="hidden" name="codigo_compra" value="{{ .R.codigo_compra }}">{{ end }}
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Proveedor</label>
+      <select name="codigo_proveedor" class="form-select" required>
+        <option value="">-- Seleccionar proveedor --</option>
+        {{ $pv := .R.codigo_proveedor }}
+        {{ range .Proveedores }}
+          <option value="{{ .Value }}" {{ if eq .Value $pv }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+        {{ end }}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Estado</label>
+      <select name="estado" class="form-select">
+        {{ $est := .R.estado }}
+        <option value="SOLICITADA" {{ if eq $est "SOLICITADA" }}selected{{ end }}>SOLICITADA</option>
+        <option value="PENDIENTE" {{ if eq $est "PENDIENTE" }}selected{{ end }}>PENDIENTE</option>
+        <option value="EN_ABASTECIMIENTO" {{ if eq $est "EN_ABASTECIMIENTO" }}selected{{ end }}>EN ABASTECIMIENTO</option>
+        <option value="RECIBIDA" {{ if eq $est "RECIBIDA" }}selected{{ end }}>RECIBIDA</option>
+        <option value="CONCILIADA" {{ if eq $est "CONCILIADA" }}selected{{ end }}>CONCILIADA</option>
+        <option value="CERRADA" {{ if eq $est "CERRADA" }}selected{{ end }}>CERRADA</option>
+        <option value="CANCELADA" {{ if eq $est "CANCELADA" }}selected{{ end }}>CANCELADA</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Fecha de compra</label>
+      <input type="date" name="fecha_compra" value="{{ if .R.fecha_compra }}{{ datef .R.fecha_compra }}{{ end }}" class="form-control">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Moneda</label>
+      <select name="moneda_codigo" class="form-select">
+        <option value="">-- Sin moneda --</option>
+        {{ $mon := .R.moneda_codigo }}
+        {{ range .Monedas }}
+          <option value="{{ .Value }}" {{ if eq .Value $mon }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+        {{ end }}
+      </select>
+    </div>
+    <div class="col-12">
+      <label class="form-label">Observaciones</label>
+      <textarea name="observaciones" class="form-control" rows="3">{{ .R.observaciones }}</textarea>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> {{ if eq .Mode "editar" }}Guardar cambios{{ else }}Crear compra{{ end }}</button>
+      <a class="btn btn-outline-secondary" href="/compras">Cancelar</a>
+    </div>
+  </form>
+  </div>
+</div>
+{{ end }}

@@ -1,0 +1,77 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-bag-check"></i> Compra {{ .R.codigo_compra }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/compras"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a class="btn btn-primary" href="/compras/{{ .R.codigo_compra }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <form method="post" action="/compras/{{ .R.codigo_compra }}/eliminar" onsubmit="return confirm('¿Eliminar compra?');">
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-info-circle"></i> Datos de la compra</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:160px">Código</th><td>{{ .R.codigo_compra }}</td></tr>
+          <tr><th>Proveedor</th><td>{{ .R.proveedor_nombre }}</td></tr>
+          <tr><th>Fecha compra</th><td>{{ if .R.fecha_compra }}{{ datef .R.fecha_compra }}{{ else }}-{{ end }}</td></tr>
+          <tr><th>Moneda</th><td>{{ if .R.moneda_nombre }}{{ .R.moneda_nombre }}{{ else }}-{{ end }}</td></tr>
+          <tr><th>Estado</th><td><span class="{{ statusBG .R.estado }}">{{ .R.estado }}</span></td></tr>
+          <tr><th>Observaciones</th><td>{{ if .R.observaciones }}{{ .R.observaciones }}{{ else }}<span class="text-muted">-</span>{{ end }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card detail-section">
+      <div class="card-header"><i class="bi bi-box-arrow-down"></i> Abastecimientos</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>ID</th><th>Fecha</th><th>Lote</th><th>Producto/Materia</th><th>Cantidad</th><th>Estado</th></tr></thead>
+        <tbody>
+        {{ range .Abastecimientos }}
+          <tr>
+            <td>{{ .id_abastecimiento }}</td>
+            <td>{{ if .fecha }}{{ datef .fecha }}{{ else }}-{{ end }}</td>
+            <td><span class="font-monospace">{{ .lote_origen }}</span></td>
+            <td>{{ if .producto_nombre }}{{ .producto_nombre }}{{ else }}{{ if .materia_nombre }}{{ .materia_nombre }}{{ else }}-{{ end }}{{ end }}</td>
+            <td>{{ .cantidad }}</td>
+            <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td>
+          </tr>
+        {{ else }}
+          <tr><td colspan="6" class="text-center text-muted py-4">Sin abastecimientos registrados</td></tr>
+        {{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card detail-section mt-3">
+      <div class="card-header"><i class="bi bi-cash-stack"></i> Pagos aplicados a esta compra</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Comprobante</th><th>Tipo</th><th>Serie/Nº</th><th>Monto</th><th>Fecha</th><th>Concilió</th></tr></thead>
+        <tbody>
+        {{ range .Pagos }}
+          <tr>
+            <td><a href="/pagos/{{ .codigo_pago }}">{{ .codigo_pago }}</a></td>
+            <td>{{ .tipo_documento }}</td>
+            <td>{{ if .serie }}{{ .serie }}-{{ .numero }}{{ else }}{{ if .numero }}{{ .numero }}{{ else }}-{{ end }}{{ end }}</td>
+            <td>{{ money .monto_aplicado }}</td>
+            <td>{{ datef .fecha }}</td>
+            <td>{{ if .conciliado_nombre }}{{ .conciliado_nombre }}{{ else }}<span class="text-muted">-</span>{{ end }}</td>
+          </tr>
+        {{ else }}
+          <tr><td colspan="6" class="text-center text-muted py-4">Sin pagos aplicados</td></tr>
+        {{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

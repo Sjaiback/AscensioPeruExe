@@ -1,0 +1,108 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-cash-stack"></i> Comprobante {{ .R.codigo_pago }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/pagos"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a class="btn btn-primary" href="/pagos/{{ .R.codigo_pago }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <form method="post" action="/pagos/{{ .R.codigo_pago }}/eliminar" onsubmit="return confirm('¿Eliminar comprobante?');">
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-receipt"></i> Datos del comprobante</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:170px">Código</th><td>{{ .R.codigo_pago }}</td></tr>
+          <tr><th>Tipo de documento</th><td>{{ .R.tipo_documento }}</td></tr>
+          <tr><th>Serie / Número</th><td>
+            {{ if .R.serie }}{{ .R.serie }}-{{ .R.numero }}{{ else }}{{ if .R.numero }}{{ .R.numero }}{{ else }}<span class="text-muted">-</span>{{ end }}{{ end }}
+          </td></tr>
+          <tr><th>Rol contraparte</th><td>{{ .R.rol_contraparte }}</td></tr>
+          <tr><th>Contraparte</th><td>
+            {{ if .R.cliente_nombre }}<i class="bi bi-person-hearts text-muted"></i> {{ .R.cliente_nombre }}{{ else }}<i class="bi bi-truck text-muted"></i> {{ .R.proveedor_nombre }}{{ end }}
+          </td></tr>
+          <tr><th>Estado</th><td><span class="{{ statusBG .R.estado }}">{{ .R.estado }}</span></td></tr>
+          <tr><th>Fecha de emisión</th><td>{{ if .R.fecha_emision }}{{ datef .R.fecha_emision }}{{ else }}-{{ end }}</td></tr>
+          <tr><th>Fecha de pago</th><td>{{ if .R.fecha_pago }}{{ datef .R.fecha_pago }}{{ else }}-{{ end }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="row g-3">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header"><i class="bi bi-piggy-bank"></i> Saldo del comprobante</div>
+          <div class="card-body">
+            <div class="row text-center">
+              <div class="col-4">
+                <div class="text-muted small">Total</div>
+                <div class="fw-semibold">{{ .R.moneda_nombre }} {{ if .Saldo }}{{ money .Saldo.monto_total }}{{ else }}{{ money .R.monto_total }}{{ end }}</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted small">Aplicado</div>
+                <div class="fw-semibold text-success">{{ if .Saldo }}{{ money .Saldo.monto_aplicado }}{{ else }}0.00{{ end }}</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted small">Saldo pendiente</div>
+                <div class="fw-semibold text-danger">{{ if .Saldo }}{{ money .Saldo.saldo }}{{ else }}{{ money .R.monto_total }}{{ end }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header"><i class="bi bi-info-circle"></i> Montos y datos adicionales</div>
+          <div class="card-body">
+            <table class="table table-sm mb-0">
+              <tr><th style="width:170px">Concepto</th><td>{{ if .R.concepto }}{{ .R.concepto }}{{ else }}-{{ end }}</td></tr>
+              <tr><th>Base imponible</th><td>{{ money .R.base_imponible }}</td></tr>
+              <tr><th>Impuestos</th><td>{{ money .R.impuestos }}</td></tr>
+              <tr><th>Monto total</th><td><span class="fw-semibold">{{ .R.moneda_nombre }} {{ money .R.monto_total }}</span></td></tr>
+              <tr><th>Tipo de cambio</th><td>{{ if .R.tipo_cambio }}{{ .R.tipo_cambio }}{{ else }}-{{ end }}</td></tr>
+              <tr><th>Medio de pago</th><td>{{ if .R.medio_pago }}{{ .R.medio_pago }}{{ else }}-{{ end }}</td></tr>
+              <tr><th>Cuenta bancaria</th><td>{{ if .R.cuenta_referencia_bancaria }}{{ .R.cuenta_referencia_bancaria }}{{ else }}-{{ end }}</td></tr>
+              <tr><th>Responsable</th><td>{{ .R.responsable_nombre }}</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12">
+    <div class="card detail-section">
+      <div class="card-header"><i class="bi bi-list-check"></i> Aplicaciones del comprobante</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>ID</th><th>Aplicado a</th><th>Contraparte</th><th>Monto</th><th>Fecha</th><th>Concilió</th></tr></thead>
+        <tbody>
+        {{ range .Aplicaciones }}
+          <tr>
+            <td>{{ .id_aplicacion }}</td>
+            <td>
+              {{ if .codigo_pedido }}<a href="/pedidos/{{ .codigo_pedido }}"><i class="bi bi-cart3 text-muted"></i> {{ .codigo_pedido }}</a>
+              {{ else }}{{ if .codigo_compra }}<a href="/compras/{{ .codigo_compra }}"><i class="bi bi-bag-check text-muted"></i> {{ .codigo_compra }}</a>{{ else }}-{{ end }}{{ end }}
+            </td>
+            <td>{{ if .cliente_nombre }}{{ .cliente_nombre }}{{ else }}{{ if .proveedor_nombre }}{{ .proveedor_nombre }}{{ else }}-{{ end }}{{ end }}</td>
+            <td class="fw-semibold">{{ money .monto_aplicado }}</td>
+            <td>{{ if .fecha }}{{ datef .fecha }}{{ else }}-{{ end }}</td>
+            <td>{{ if .conciliado_nombre }}{{ .conciliado_nombre }}{{ else }}<span class="text-muted">-</span>{{ end }}</td>
+          </tr>
+        {{ else }}
+          <tr><td colspan="6" class="text-center text-muted py-4">Sin aplicaciones registradas</td></tr>
+        {{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

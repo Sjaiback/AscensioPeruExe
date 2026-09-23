@@ -1,0 +1,123 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-people"></i> {{ if eq .Mode "editar" }}Editar cliente {{ .C.codigo_cliente }}{{ else }}Agregar cliente{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/clientes"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="row g-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">Datos generales</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Código</label>
+            <input type="text" name="codigo_cliente" value="{{ if eq .Mode "editar" }}{{ .C.codigo_cliente }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Razón Social *</label>
+            <input type="text" name="razon_social" value="{{ if eq .Mode "editar" }}{{ .C.razon_social }}{{ end }}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Nombre Comercial</label>
+            <input type="text" name="nombre_comercial" value="{{ if eq .Mode "editar" }}{{ .C.nombre_comercial }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">RUC / Tax ID</label>
+            <input type="text" name="ruc_tax_id" value="{{ if eq .Mode "editar" }}{{ .C.ruc_tax_id }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Tipo de Cliente</label>
+            <select name="tipo_cliente" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $tv := strval .C.tipo_cliente }}
+              <option value="DISTRIBUIDOR" {{ if eq $tv "DISTRIBUIDOR" }}selected{{ end }}>Distribuidor</option>
+              <option value="BOUTIQUE" {{ if eq $tv "BOUTIQUE" }}selected{{ end }}>Boutique</option>
+              <option value="BROKER" {{ if eq $tv "BROKER" }}selected{{ end }}>Broker</option>
+              <option value="EMPRESA" {{ if eq $tv "EMPRESA" }}selected{{ end }}>Empresa</option>
+              <option value="CONSUMIDOR" {{ if eq $tv "CONSUMIDOR" }}selected{{ end }}>Consumidor</option>
+              <option value="OTRO" {{ if eq $tv "OTRO" }}selected{{ end }}>Otro</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {{ $es := strval .C.estado }}
+              <option value="ACTIVO" {{ if eq $es "ACTIVO" }}selected{{ end }}>Activo</option>
+              <option value="INACTIVO" {{ if eq $es "INACTIVO" }}selected{{ end }}>Inactivo</option>
+              <option value="PROSPECTO" {{ if eq $es "PROSPECTO" }}selected{{ end }}>Prospecto</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Fecha de Registro</label>
+            <input type="date" name="fecha_registro" value="{{ if eq .Mode "editar" }}{{ datef .C.fecha_registro }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Mercado / País Destino</label>
+            <select name="mercado_pais_destino" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $pd := strval .C.mercado_pais_destino }}
+              {{ range .Paises }}
+                <option value="{{ .Value }}" {{ if eq .Value $pd }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Moneda Habitual</label>
+            <select name="moneda_habitual" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $mh := strval .C.moneda_habitual }}
+              {{ range .Monedas }}
+                <option value="{{ .Value }}" {{ if eq .Value $mh }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Canal de Venta</label>
+            <select name="canal_venta" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $cv := strval .C.canal_venta }}
+              <option value="DIRECTO" {{ if eq $cv "DIRECTO" }}selected{{ end }}>Directo</option>
+              <option value="BROKER" {{ if eq $cv "BROKER" }}selected{{ end }}>Broker</option>
+              <option value="FERIA" {{ if eq $cv "FERIA" }}selected{{ end }}>Feria</option>
+              <option value="DIGITAL" {{ if eq $cv "DIGITAL" }}selected{{ end }}>Digital</option>
+              <option value="OTRO" {{ if eq $cv "OTRO" }}selected{{ end }}>Otro</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Responsable Comercial Interno</label>
+            <select name="responsable_comercial_interno" class="form-select">
+              <option value="">-- Seleccionar --</option>
+              {{ $rc := strval .C.responsable_comercial_interno }}
+              {{ range .Trabajadores }}
+                <option value="{{ .Value }}" {{ if eq .Value $rc }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Condición de Pago</label>
+            <input type="text" name="condicion_pago" value="{{ if eq .Mode "editar" }}{{ .C.condicion_pago }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Incoterm Habitual</label>
+            <input type="text" name="incoterm_habitual" value="{{ if eq .Mode "editar" }}{{ .C.incoterm_habitual }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">Requisitos Particulares</label>
+            <textarea name="requisitos_particulares" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ .C.requisitos_particulares }}{{ end }}</textarea>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">Observaciones</label>
+            <textarea name="observaciones" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ .C.observaciones }}{{ end }}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Guardar cliente</button>
+    <a class="btn btn-outline-secondary" href="/clientes">Cancelar</a>
+  </div>
+</form>
+{{ end }}

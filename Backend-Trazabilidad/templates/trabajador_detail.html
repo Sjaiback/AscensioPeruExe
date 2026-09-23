@@ -1,0 +1,97 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-people-fill"></i> {{ .R.codigo_trabajador }} - {{ .R.nombres }} {{ .R.apellidos }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/trabajadores"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a class="btn btn-primary" href="/trabajadores/{{ .R.codigo_trabajador }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <form method="post" action="/trabajadores/{{ .R.codigo_trabajador }}/eliminar" onsubmit="return confirm('¿Eliminar trabajador?');">
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Datos personales</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th>Código</th><td>{{ .R.codigo_trabajador }}</td></tr>
+          <tr><th>Nombres</th><td>{{ .R.nombres }}</td></tr>
+          <tr><th>Apellidos</th><td>{{ .R.apellidos }}</td></tr>
+          <tr><th>Vínculo</th><td>{{ .R.tipo_vinculo }}</td></tr>
+          <tr><th>Ingreso</th><td>{{ datef .R.fecha_ingreso }}</td></tr>
+          <tr><th>Estado</th><td><span class="{{ statusBG .R.estado_actual }}">{{ .R.estado_actual }}</span></td></tr>
+          <tr><th>Correo interno</th><td>{{ .R.correo_canal_interno }}</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Cargo y rol principal</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th>Cargo</th><td>{{ .R.cargo_nombre }}</td></tr>
+          <tr><th>Área</th><td>{{ .R.area_nombre }}</td></tr>
+          <tr><th>Rol</th><td>{{ .R.codigo_rol }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Historial de roles</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Rol</th><th>Cargo</th><th>Desde</th><th>Hasta</th><th>Principal</th></tr></thead>
+        <tbody>
+        {{ range .RolesHist }}
+          <tr>
+            <td>{{ .codigo_rol }}</td><td>{{ .cargo }}</td>
+            <td>{{ datef .fecha_desde }}</td><td>{{ if .fecha_hasta }}{{ datef .fecha_hasta }}{{ else }}-{{ end }}</td>
+            <td>{{ if eq (strval .es_principal) "1" }}<span class="badge text-bg-success">Sí</span>{{ else }}No{{ end }}</td>
+          </tr>
+        {{ else }}
+          <tr><td colspan="5" class="text-center text-muted">Sin roles asignados</td></tr>
+        {{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Asistencias recientes</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead>
+        <tbody>
+        {{ range .Asistencias }}
+          <tr><td>{{ datef .fecha }}</td><td>{{ .hora_entrada }}</td><td>{{ .hora_salida }}</td><td>{{ .estado }}</td></tr>
+        {{ else }}<tr><td colspan="4" class="text-muted text-center">Sin registros</td></tr>{{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Permisos laborales</div>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Tipo</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead>
+        <tbody>
+        {{ range .Permisos }}
+          <tr><td>{{ .tipo_permiso }}</td><td>{{ dateTf .fecha_inicio }}</td><td>{{ dateTf .fecha_fin }}</td>
+          <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td></tr>
+        {{ else }}<tr><td colspan="4" class="text-muted text-center">Sin permisos</td></tr>{{ end }}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{{ end }}

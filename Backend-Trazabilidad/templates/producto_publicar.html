@@ -1,0 +1,147 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-cloud-upload-fill"></i> Publicar {{ .Nombre }} ({{ .Codigo }})</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="/productos/{{ .Codigo }}"><i class="bi bi-arrow-left"></i> Volver a la ficha</a>
+    <a class="btn btn-outline-primary btn-sm" href="/productos/{{ .Codigo }}/editar"><i class="bi bi-pencil"></i> Editar ficha</a>
+  </div>
+</div>
+
+<p class="text-muted">Completa la información comercial y adjunta las fotos. Esto creará o actualizará la prenda en la tienda online (<code>products</code>).</p>
+
+<form method="post" action="/productos/{{ .Codigo }}/publicar" enctype="multipart/form-data" class="row g-3">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">Datos de la tienda</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Nombre en tienda</label>
+            <input type="text" name="name" value="{{ .Nombre }}" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Slug (URL)</label>
+            <input type="text" name="slug" value="{{ .Slug }}" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Categoría</label>
+            <input type="text" name="category" value="{{ .Categoria }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Precio (S/) *</label>
+            <input type="number" name="price" step="0.01" min="0.01" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Stock</label>
+            <input type="number" name="stock" value="20" min="0" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Países disponibles (ISO, separados por coma)</label>
+            <input type="text" name="countries" value="PE,US,ES,CL" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Visibilidad</label>
+            <select name="visibility" class="form-select">
+              <option value="public">Público</option>
+              <option value="authenticated">Solo clientes registrados</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">SKU externo (tienda)</label>
+            <input type="text" name="sku" value="{{ .Sku }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Código HS</label>
+            <input type="text" name="hs_code" value="" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">País de origen</label>
+            <input type="text" name="origin_country" value="PE" maxlength="2" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Mol. mín. pedido</label>
+            <input type="number" name="minimum_order_qty" value="1" min="1" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Descripción / resumen para la tienda</label>
+            <textarea name="summary" class="form-control" rows="3">{{ .Nombre }}. {{ .Composicion }}</textarea>
+          </div>
+          <div class="col-12 form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="featured" id="pub-featured" value="on">
+            <label class="form-check-label" for="pub-featured">Destacado en la tienda (selección de la casa)</label>
+          </div>
+          <div class="col-12 form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="export_enabled" id="pub-export" value="on">
+            <label class="form-check-label" for="pub-export">Habilitado para exportación</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">Composición y ficha técnica (prellenado desde el CRM)</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Fibra / composición</label>
+            <input type="text" name="fiber" value="{{ .Fibra }}" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Composición detallada</label>
+            <input type="text" name="composition" value="{{ .Composicion }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Colores</label>
+            <input type="text" name="colors" value="{{ strval .Ficha.color_variante }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Tallas</label>
+            <input type="text" name="sizes" value="" class="form-control" placeholder="S,M,L,Única">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Dimensiones</label>
+            <input type="text" name="dimensions" value="{{ strval .Ficha.dimensiones_medidas }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Peso (gramos)</label>
+            <input type="number" name="weight_grams" value="{{ strval .Ficha.peso_referencial }}" min="0" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Lead time (días)</label>
+            <input type="number" name="lead_time_days" value="0" min="0" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Instrucciones de cuidado</label>
+            <textarea name="care_instructions" class="form-control" rows="2">{{ strval .Ficha.acabados }}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header">Fotos de la prenda</div>
+      <div class="card-body">
+        <p class="text-muted small">Se recomienda una foto principal clara (JPG/PNG/WebP).</p>
+        <input type="file" name="image" accept="image/*" class="form-control" {{ if not .PrevImage }}required{{ end }}>
+        <div class="d-grid gap-2 mt-4">
+          <button class="btn btn-success" type="submit"><i class="bi bi-cloud-upload"></i> Publicar / Actualizar</button>
+          <a class="btn btn-outline-secondary" href="/productos/{{ .Codigo }}">Cancelar</a>
+        </div>
+      </div>
+    </div>
+    <div class="card mt-3">
+      <div class="card-header">Última publicación</div>
+      <div class="card-body small">
+        {{ if .PrevSlug }}
+          <div>Slug: <code>{{ .PrevSlug }}</code></div>
+          <div>Estado: <strong>{{ .PrevEstado }}</strong></div>
+        {{ else }}
+          <span class="text-muted">Esta prenda aún no se ha publicado en la tienda.</span>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+</form>
+{{ end }}

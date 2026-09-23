@@ -1,0 +1,144 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-cart3"></i> {{ if eq .Mode "editar" }}Editar pedido {{ .R.codigo_pedido }}{{ else }}Nuevo pedido{{ end }}</h4>
+  <a class="btn btn-outline-secondary" href="/pedidos"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+
+<form method="post" class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Datos del pedido</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <input type="text" name="codigo_pedido" value="{{ if eq .Mode "editar" }}{{ .R.codigo_pedido }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
+            {{ if eq .Mode "editar" }}<input type="hidden" name="codigo_pedido" value="{{ .R.codigo_pedido }}">{{ end }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Fecha y hora de recepción</label>
+            <input type="text" name="fecha_hora_recepcion" value="{{ if .R.fecha_hora_recepcion }}{{ dateTf .R.fecha_hora_recepcion }}{{ else }}{{ .Now }}{{ end }}" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-select">
+              {{ $est := .R.estado }}
+              <option value="COTIZADO" {{ if eq $est "COTIZADO" }}selected{{ end }}>COTIZADO</option>
+              <option value="CONFIRMADO" {{ if eq $est "CONFIRMADO" }}selected{{ end }}>CONFIRMADO</option>
+              <option value="EN_PRODUCCION" {{ if eq $est "EN_PRODUCCION" }}selected{{ end }}>EN PRODUCCIÓN</option>
+              <option value="PREPARACION" {{ if eq $est "PREPARACION" }}selected{{ end }}>PREPARACIÓN</option>
+              <option value="DESPACHADO" {{ if eq $est "DESPACHADO" }}selected{{ end }}>DESPACHADO</option>
+              <option value="ENTREGADO" {{ if eq $est "ENTREGADO" }}selected{{ end }}>ENTREGADO</option>
+              <option value="CERRADO" {{ if eq $est "CERRADO" }}selected{{ end }}>CERRADO</option>
+              <option value="CANCELADO" {{ if eq $est "CANCELADO" }}selected{{ end }}>CANCELADO</option>
+            </select>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label">Cliente</label>
+            <select name="codigo_cliente" class="form-select" required>
+              <option value="">-- Seleccionar cliente --</option>
+              {{ $cc := .R.codigo_cliente }}
+              {{ range .Clientes }}
+                <option value="{{ .Value }}" {{ if eq .Value $cc }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label">Vendedor responsable</label>
+            <select name="vendedor_responsable" class="form-select">
+              <option value="">-- Sin asignar --</option>
+              {{ $vend := .R.vendedor_responsable }}
+              {{ range .Trabajadores }}
+                <option value="{{ .Value }}" {{ if eq .Value $vend }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Moneda</label>
+            <select name="moneda_codigo" class="form-select">
+              {{ $mon := .R.moneda_codigo }}
+              {{ range .Monedas }}
+                <option value="{{ .Value }}" {{ if eq .Value $mon }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+              {{ end }}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Canal de ingreso</label>
+            <select name="canal_ingreso" class="form-select">
+              {{ $cn := .R.canal_ingreso }}
+              <option value="CORREO" {{ if eq $cn "CORREO" }}selected{{ end }}>CORREO</option>
+              <option value="WHATSAPP" {{ if eq $cn "WHATSAPP" }}selected{{ end }}>WHATSAPP</option>
+              <option value="WEB" {{ if eq $cn "WEB" }}selected{{ end }}>WEB</option>
+              <option value="FERIA" {{ if eq $cn "FERIA" }}selected{{ end }}>FERIA</option>
+              <option value="BROKER" {{ if eq $cn "BROKER" }}selected{{ end }}>BROKER</option>
+              <option value="OTRO" {{ if eq $cn "OTRO" }}selected{{ end }}>OTRO</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Condición de pago</label>
+            <input type="text" name="condicion_pago" value="{{ .R.condicion_pago }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Incoterm</label>
+            <input type="text" name="incoterm" value="{{ .R.incoterm }}" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Fecha de entrega prevista</label>
+            <input type="date" name="fecha_entrega_prevista" value="{{ if .R.fecha_entrega_prevista }}{{ datef .R.fecha_entrega_prevista }}{{ end }}" class="form-control">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header">Productos <small class="text-muted">(hasta 5 líneas)</small></div>
+      <div class="card-body">
+        <div class="d-grid gap-3">
+        {{ range .Filas }}
+          <div class="border rounded p-2">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-6">
+                <label class="form-label small text-muted mb-0">Línea {{ .N }} - Producto</label>
+                <select name="productos" class="form-select form-select-sm">
+                  <option value="">-- Producto --</option>
+                  {{ $sel := .Producto }}
+                  {{ range $.Productos }}
+                    <option value="{{ .Value }}" {{ if eq .Value $sel }}selected{{ end }}>{{ .Value }} - {{ .Label }}</option>
+                  {{ end }}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small text-muted mb-0">Cantidad</label>
+                <input type="number" step="any" min="0" name="cantidad" value="{{ .Cantidad }}" class="form-control form-control-sm">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small text-muted mb-0">Unidad</label>
+                <select name="unidad" class="form-select form-select-sm">
+                  <option value="">--</option>
+                  {{ $un := .Unidad }}
+                  {{ range $.Unidades }}
+                    <option value="{{ .Value }}" {{ if eq .Value $un }}selected{{ end }}>{{ .Value }}</option>
+                  {{ end }}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small text-muted mb-0">Precio</label>
+                <input type="number" step="0.01" min="0" name="precio" value="{{ .Precio }}" class="form-control form-control-sm">
+              </div>
+            </div>
+          </div>
+        {{ end }}
+        </div>
+        <div class="text-muted small mt-2">Se guardan solo las líneas con producto y cantidad mayor a cero.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> {{ if eq .Mode "editar" }}Guardar cambios{{ else }}Crear pedido{{ end }}</button>
+    <a class="btn btn-outline-secondary" href="/pedidos">Cancelar</a>
+  </div>
+</form>
+{{ end }}

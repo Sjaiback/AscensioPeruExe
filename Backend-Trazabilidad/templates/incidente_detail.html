@@ -1,0 +1,40 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header">
+  <h4 class="mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Incidente {{ .I.codigo_incidente }}</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/incidentes"><i class="bi bi-arrow-left"></i> Volver</a>
+    <a class="btn btn-primary" href="/incidentes/{{ .I.id_incidente }}/editar"><i class="bi bi-pencil"></i> Editar</a>
+    <form method="post" action="/incidentes/{{ .I.id_incidente }}/eliminar" onsubmit="return confirm('¿Eliminar incidente?');">
+      <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Detalle del reporte</div>
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-6">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:160px">N° interno</th><td>{{ .I.id_incidente }}</td></tr>
+          <tr><th>Código</th><td>{{ .I.codigo_incidente }}</td></tr>
+          <tr><th>Módulo</th><td>{{ .I.modulo }}</td></tr>
+          <tr><th>Tipo</th><td>{{ .I.tipo_incidente }}</td></tr>
+        </table>
+      </div>
+      <div class="col-md-6">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:160px">Fecha y hora</th><td>{{ dateTf .I.fecha_incidente }}</td></tr>
+          <tr><th>Responsable</th><td>{{ .I.responsable_nombre }}</td></tr>
+          <tr><th>Estado</th><td><span class="{{ statusBG .I.estado }}">{{ .I.estado }}</span></td></tr>
+        </table>
+      </div>
+    </div>
+    <hr>
+    <h6 class="fw-semibold">Descripción de lo ocurrido</h6>
+    <p class="mb-3">{{ .I.descripcion }}</p>
+    <h6 class="fw-semibold">Acción realizada</h6>
+    <p class="mb-0">{{ if .I.accion_realizada }}{{ .I.accion_realizada }}{{ else }}<span class="text-muted">Sin registro</span>{{ end }}</p>
+  </div>
+</div>
+{{ end }}
