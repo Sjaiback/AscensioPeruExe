@@ -1,0 +1,23 @@
+# Entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# Dependencias
+node_modules/
+
+# Build
+.next/
+out/
+dist/
+
+# Logs y temporales
+*.log
+npm-debug.log*
+*.tsbuildinfo
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

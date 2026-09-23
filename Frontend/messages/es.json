@@ -1,0 +1,60 @@
+{
+  "Metadata": {
+    "title": "Ascencio Perú — Cuatro generaciones en fibra de alpaca",
+    "description": "Artesanía textil premium de Huancayo: prendas de alpaca con origen, oficio y trazabilidad."
+  },
+  "Navigation": {
+    "home": "Inicio",
+    "story": "Nuestra historia",
+    "heritage": "El oficio",
+    "collection": "Colección",
+    "contact": "Atención privada",
+    "menu": "Menú",
+    "close": "Cerrar",
+    "account": "Mi cuenta"
+  },
+  "Locale": {"label": "Idioma", "es": "Español", "en": "English", "it": "Italiano", "fr": "Français", "pl": "Polski"},
+  "Hero": {
+    "eyebrow": "Huancayo, Perú · Desde hace cuatro generaciones",
+    "titleA": "La memoria",
+    "titleB": "se teje.",
+    "intro": "Prendas de alpaca nacidas del conocimiento familiar, trabajadas despacio y destinadas a permanecer.",
+    "cta": "Recorrer la historia",
+    "scroll": "Desliza para seguir la hebra",
+    "imageAlt": "Artesana de Ascencio trabajando una pieza textil en Huancayo"
+  },
+  "Manifesto": {
+    "eyebrow": "Una casa textil, no una fábrica",
+    "quote": "Cada pieza conserva la mano que la hizo y el paisaje donde comenzó.",
+    "body": "Ascencio Perú reúne saberes transmitidos en familia con una mirada contemporánea. Seleccionamos la fibra, cuidamos la caída y documentamos el origen para que el lujo vuelva a significar tiempo, materia y oficio.",
+    "metric": "generaciones",
+    "origin": "Huancayo · 3.259 m s. n. m."
+  },
+  "Timeline": {
+    "eyebrow": "La hebra generacional",
+    "title": "Cuatro tiempos. Un mismo oficio.",
+    "intro": "La historia no se exhibe como una reliquia: guía cada decisión de material, forma y acabado.",
+    "oneYear": "Primera generación",
+    "oneTitle": "Aprender la fibra",
+    "oneBody": "El conocimiento comienza en los Andes: reconocer el tacto, separar la fibra y entender su comportamiento antes de hilar.",
+    "twoYear": "Segunda generación",
+    "twoTitle": "Dominar el telar",
+    "twoBody": "El oficio se vuelve precisión. Tensión, ritmo y paciencia definen una superficie que no puede producirse deprisa.",
+    "threeYear": "Tercera generación",
+    "threeTitle": "Vestir el presente",
+    "threeBody": "Las formas tradicionales encuentran nuevas proporciones, sin borrar la identidad de Huancayo ni el gesto artesanal.",
+    "fourYear": "Cuarta generación",
+    "fourTitle": "Llevar el origen al mundo",
+    "fourBody": "Trazabilidad, diseño y atención privada preparan cada colección para clientes nacionales y mercados internacionales."
+  },
+  "Collection": {
+    "eyebrow": "Edición privada",
+    "title": "Materia que se entiende de cerca.",
+    "body": "La siguiente fase abrirá el catálogo público y el acceso reservado para compradores registrados.",
+    "cta": "Solicitar acceso anticipado",
+    "imageAlt": "Detalle de una prenda de alpaca Ascencio"
+  },
+  "Pages": {"historyEyebrow": "Casa Ascencio · Archivo familiar", "historyTitle": "Cuatro generaciones. Una historia tejida a mano.", "historyIntro": "Desde Huancayo, cada generación ha protegido una forma de entender la fibra, el tiempo y la belleza.", "craftEyebrow": "Materia · Gesto · Permanencia", "craftTitle": "El oficio comienza antes del telar.", "craftIntro": "Seleccionar, hilar, tensar y terminar: una secuencia precisa donde la experiencia de la mano define cada pieza.", "craftFiber": "Fibra seleccionada", "craftFiberBody": "Elegimos la alpaca por tacto, finura y carácter antes de convertirla en prenda.", "craftLoom": "Ritmo artesanal", "craftLoomBody": "El tejido respeta sus propios tiempos para lograr caída, calidez y resistencia.", "craftFinish": "Acabado consciente", "craftFinishBody": "Cada superficie se revisa y termina individualmente en nuestro taller.", "catalogEyebrow": "Colección Ascencio", "catalogTitle": "Piezas con origen. Ediciones para permanecer.", "catalogIntro": "Una selección inicial de prendas de alpaca. La colección completa estará disponible para clientes registrados.", "catalogRestricted": "Acceso reservado", "contactEyebrow": "Atención privada", "contactTitle": "Conversemos sobre una pieza, una colección o una colaboración.", "contactIntro": "Atendemos consultas nacionales y solicitudes internacionales desde Huancayo, Perú.", "contactAction": "Escribir a Ascencio"},
+  "Commerce": {"bag":"Bolsa","pieces":"piezas","close":"Cerrar","emptyTitle":"Tu bolsa está vacía","emptyBody":"Explora la colección y elige una pieza creada para permanecer.","continue":"Explorar la colección","decrease":"Reducir cantidad","increase":"Aumentar cantidad","remove":"Retirar pieza","subtotal":"Subtotal","shippingPeru":"Envío nacional por Olva o Shalom. El costo se calcula con tu dirección.","exportNotice":"Precio referencial. Las exportaciones se atienden mediante cotización personalizada e Incoterm® acordado.","checkout":"Continuar al pago","quote":"Solicitar cotización","view":"Ver","unlock":"Solicitar acceso","private":"Colección privada","add":"Añadir a la bolsa","added":"Añadido","onRequest":"Precio a solicitud","filters":"Filtros del catálogo","all":"Todo","search":"Buscar por nombre o fibra","noResults":"No encontramos una pieza con esos criterios.","clear":"Limpiar búsqueda","promiseEyebrow":"El compromiso de la casa","promiseTitle":"Lujo que puede explicar su origen.","promiseOrigin":"Hecho y terminado en Huancayo","promiseFiber":"Fibra seleccionada por tacto y finura","promiseCare":"Acompañamiento para cuidar cada pieza","leadTitle":"Descubre el archivo completo de Ascencio.","leadBody":"Regístrate para solicitar acceso a piezas limitadas, colores especiales y confección privada.","email":"Correo electrónico","requestAccess":"Solicitar acceso","leadPrivacy":"Usaremos tu correo únicamente para gestionar el acceso a la colección.","catalogTitle":"Textiles para vestir, conservar y heredar.","catalogIntro":"Prendas de alpaca elegidas por su tacto, caída y presencia. Cada pieza parte de un oficio familiar cultivado en Huancayo.","collectionCount":"06 piezas · Edición actual","taxIncluded":"Impuestos incluidos","referencePrice":"Precio referencial","color":"Color","size":"Talla","viewBag":"Ver mi bolsa","shippingTitle":"Entrega nacional","traceabilityTitle":"Trazabilidad","traceabilityBody":"Código de origen y lote de confección incluido con la pieza.","accountTitle":"Tu relación con la casa, en un solo lugar.","accountIntro":"Accede a la colección privada, guarda tus piezas y acompaña cada pedido desde el taller hasta su destino.","accountBenefitOne":"Acceso a ediciones reservadas","accountBenefitTwo":"Historial y seguimiento de pedidos","accountBenefitThree":"Atención personal para exportaciones","signIn":"Ingresar","password":"Contraseña","needAccess":"¿Aún no tienes acceso? Solicítalo"},
+  "Footer": {"origin": "Hecho en Huancayo, Perú", "rights": "Ascencio Perú. Marca registrada."}
+}
