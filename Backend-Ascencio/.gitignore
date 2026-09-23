@@ -1,0 +1,20 @@
+# Entorno y secretos
+.env
+*.env.local
+
+# Artefactos de compilación
+/cmd/api/bin/
+*.exe
+*.exe~
+
+# Logs y temporales
+*.log
+*.pid
+*.out
+*.tmp
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

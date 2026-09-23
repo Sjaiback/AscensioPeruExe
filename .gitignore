@@ -1,0 +1,28 @@
+# Entornos y secretos
+.env
+*.local
+.env.local
+
+# Binarios compilados
+Backend-Ascencio/bin/
+Backend-Trazabilidad/bin/
+
+# Datos locales generados en runtime
+Backend-Ascencio/data/
+Backend-Trazabilidad/*.db
+Backend-Trazabilidad/*.sqlite*
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Logs, temp y SO
+*.log
+*.pid
+.DS_Store
+Thumbs.db
+
+# Archivos de test temporales
+*_test_scratch.go

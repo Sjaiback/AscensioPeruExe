@@ -1,0 +1,18 @@
+{
+  "info": {
+    "name": "Ascencio Perú · APIs locales",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "csrf", "value": ""}
+  ],
+  "item": [
+    {"name":"Catálogo","request":{"method":"GET","header":[],"url":"{{baseUrl}}/api/v1/products"}},
+    {"name":"Sesión + CSRF","request":{"method":"GET","header":[],"url":"{{baseUrl}}/api/v1/session"}},
+    {"name":"DNI/RUC","request":{"method":"GET","header":[],"url":"{{baseUrl}}/api/document?number=20123456&csrf={{csrf}}"}},
+    {"name":"Dirección Nominatim","request":{"method":"GET","header":[],"url":"{{baseUrl}}/api/address?q=Av.%20Arequipa%20123%20Lima&csrf={{csrf}}"}},
+    {"name":"Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"X-CSRF-Token","value":"{{csrf}}"}],"body":{"mode":"raw","raw":"{\"email\":\"cliente@ejemplo.com\",\"password\":\"tu-clave\",\"csrf\":\"{{csrf}}\"}"},"url":"{{baseUrl}}/api/v1/auth/login"}},
+    {"name":"Sincronizar carrito","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"},{"key":"X-CSRF-Token","value":"{{csrf}}"}],"body":{"mode":"raw","raw":"{\"slug\":\"ruana-mimi\",\"quantity\":1}"},"url":"{{baseUrl}}/api/v1/cart"}}
+  ]
+}
