@@ -25,7 +25,7 @@ export function SiteHeader({storefront = true}:{storefront?: boolean}) {
   const isHome=pathname==='/';
   const storeLabels:Record<string,string[]>={es:['Inicio','Mujer','Bebé & hogar','Colecciones','Nuestras fibras','Nuestra historia','Sostenibilidad'],en:['Home','Women','Baby & home','Collections','Our fibres','Our story','Sustainability'],it:['Home','Donna','Bebè & casa','Collezioni','Le nostre fibre','La nostra storia','Sostenibilità'],fr:['Accueil','Femme','Bébé & maison','Collections','Nos fibres','Notre histoire','Durabilité'],pl:['Start','Kobiety','Dziecko i dom','Kolekcje','Nasze włókna','Nasza historia','Zrównoważenie']};
   const labels=storeLabels[locale]??storeLabels.en;
-  const storefrontLinks=[['home','/',labels[0]],['women','/catalogo',labels[1]],['homeware','/catalogo',labels[2]],['collections','/catalogo',labels[3]],['fibres','/oficio',labels[4]],['story','/historia',labels[5]]] as const;
+  const storefrontLinks=[['home','/',labels[0]],['women','/catalogo',labels[1]],['homeware','/catalogo',labels[2]],['story','/historia',labels[5]]] as const;
   const activeLinks=storefront?storefrontLinks:links.map(([key,href])=>[key,href,t(key)] as const);
   const [compact, setCompact] = useState(false);
 
@@ -44,7 +44,7 @@ export function SiteHeader({storefront = true}:{storefront?: boolean}) {
       </Link>
 
       <nav className="desktop-navigation" aria-label="Navegación principal">
-        {activeLinks.map(([key, href, label]) => <span className={`nav-item ${key==='women'||key==='homeware'||key==='collections'?'has-flyout':''}`} key={key}><Link href={href}>{label}</Link></span>)}
+        {activeLinks.map(([key, href, label]) => <span className={`nav-item ${key==='women'||key==='homeware'?'has-flyout':''}`} key={key}><Link href={href}>{label}</Link></span>)}
       </nav>
 
       {storefront&&<div className="nav-mega" aria-label="Colecciones Ascencio">
