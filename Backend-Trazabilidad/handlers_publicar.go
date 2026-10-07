@@ -48,6 +48,10 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 		}
 		parts = append(parts, strings.TrimSpace(name+" "+pct+"%"))
 	}
+	if calculated,err:=a.garmentFibers(id);err==nil&&len(calculated)>0 {
+		parts=parts[:0]
+		for _,fiber:=range calculated{parts=append(parts,fmt.Sprintf("%s %g%%",fiber.Name,fiber.Percent))}
+	}
 	composicionTxt = strings.Join(parts, ", ")
 	fibra = composicionTxt
 

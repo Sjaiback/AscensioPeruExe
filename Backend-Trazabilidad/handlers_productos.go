@@ -50,6 +50,7 @@ func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
 		"Ficha": map[string]any{},
 	}
+	if err:=a.yarnEditorData(data,"");err!=nil{http.Error(w,"No se pudo cargar el catálogo de hilos",500);return}
 	a.render(w, r, "producto_form", data)
 }
 
@@ -80,8 +81,9 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
 		return
 	}
+	defer tx.Rollback()
 	_, err = tx.Exec(`INSERT INTO productos(codigo_producto,nombre_comercial,familia_codigo,coleccion_temporada,estado,unidad_inventario,sku_interno,fecha_alta,responsable_catalogo)
-		VALUES (?,?,?,?,?,?,?,?,?)`,
+		VALUES (?,?,NULLIF(?,''),?,?,?,NULLIF(?,''),COALESCE(NULLIF(?,'')::date,current_date),?)`,
 		codigo, f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
 		estado, f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal)
 	if err != nil {
@@ -90,25 +92,10 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Composición: borrar y reinsertar
-	tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, codigo)
-	for _, k := range []string{"ALPACA", "BABY_ALPACA", "MEZCLA", "OTRO"} {
-		pctStr := f.Get("pct_" + k)
-		if pctStr == "" {
-			continue
-		}
-		pct, err := strconv.ParseFloat(pctStr, 64)
-		if err != nil || pct <= 0 {
-			continue
-		}
-		principal := 0
-		if f.Get("principal_"+k) == "1" {
-			principal = 1
-		}
-		_, _ = tx.Exec(`INSERT OR IGNORE INTO producto_composicion(codigo_producto,codigo_materia,porcentaje,es_principal) VALUES (?,?,?,?)`,
-			codigo, k, pct, principal)
-		_, _ = tx.Exec(`UPDATE producto_composicion SET porcentaje=?, es_principal=? WHERE codigo_producto=? AND codigo_materia=?`,
-			pct, principal, codigo, k)
+	if err:=saveGarmentComposition(tx,codigo,f.Get("composicion_hilos"));err!=nil {
+		tx.Rollback()
+		redirectMsg(w,r,"/productos/nuevo",err.Error(),"danger")
+		return
 	}
 
 	// Ficha técnica básica
@@ -188,6 +175,7 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		"Proveedores": proveedores, "ClientesInteres": clientesInteres,
 		"Publicado": publicado, "SlugTienda": slugTienda, "EstadoPub": estadoPub,
 	}
+	data["FibrasCalculadas"],_=a.garmentFibers(id)
 	a.render(w, r, "producto_detail", data)
 }
 
@@ -228,6 +216,7 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 		"Materias": materias, "Comp": comp, "CompPrincipal": compPrincipal,
 		"Ficha": ficha, "Mode": "editar",
 	}
+	if err:=a.yarnEditorData(data,id);err!=nil{http.Error(w,"No se pudo cargar la composición de hilos",500);return}
 	a.render(w, r, "producto_form", data)
 }
 
@@ -251,7 +240,8 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos", "Error: "+err.Error(), "danger")
 		return
 	}
-	_, err = tx.Exec(`UPDATE productos SET nombre_comercial=?, familia_codigo=?, coleccion_temporada=?, estado=?, unidad_inventario=?, sku_interno=?, fecha_alta=?, responsable_catalogo=? WHERE codigo_producto=?`,
+	defer tx.Rollback()
+	_, err = tx.Exec(`UPDATE productos SET nombre_comercial=?, familia_codigo=NULLIF(?,''), coleccion_temporada=?, estado=?, unidad_inventario=?, sku_interno=NULLIF(?,''), fecha_alta=COALESCE(NULLIF(?,'')::date,fecha_alta), responsable_catalogo=? WHERE codigo_producto=?`,
 		f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
 		f.Get("estado"), f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal, id)
 	if err != nil {
@@ -260,25 +250,10 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Composición: borrar y reinsertar
-	tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, id)
-	for _, k := range []string{"ALPACA", "BABY_ALPACA", "MEZCLA", "OTRO"} {
-		pctStr := f.Get("pct_" + k)
-		if pctStr == "" {
-			continue
-		}
-		pct, err := strconv.ParseFloat(pctStr, 64)
-		if err != nil || pct <= 0 {
-			continue
-		}
-		principal := 0
-		if f.Get("principal_"+k) == "1" {
-			principal = 1
-		}
-		_, _ = tx.Exec(`INSERT OR IGNORE INTO producto_composicion(codigo_producto,codigo_materia,porcentaje,es_principal) VALUES (?,?,?,?)`,
-			id, k, pct, principal)
-		_, _ = tx.Exec(`UPDATE producto_composicion SET porcentaje=?, es_principal=? WHERE codigo_producto=? AND codigo_materia=?`,
-			pct, principal, id, k)
+	if err:=saveGarmentComposition(tx,id,f.Get("composicion_hilos"));err!=nil {
+		tx.Rollback()
+		redirectMsg(w,r,"/productos/"+id+"/editar",err.Error(),"danger")
+		return
 	}
 
 	// Ficha técnica

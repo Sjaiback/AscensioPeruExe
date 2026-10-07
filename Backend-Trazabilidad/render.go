@@ -200,5 +200,7 @@ func (a *App) migrate() error {
 	}
 
 	// Explicitly authorized initial catalogs and supplier yarns, applied once.
-	return a.migrateYarnInventory()
+	if err:=a.migrateYarnInventory();err!=nil{return err}
+	_,err:=a.db.Exec(garmentCompositionDDL)
+	return err
 }

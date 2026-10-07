@@ -33,6 +33,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /assets/composition-editor.js",serveCompositionEditor)
 
 	// ── Dashboard ──
 	mux.HandleFunc("GET /", app.hDashboard)
