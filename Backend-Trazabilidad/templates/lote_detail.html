@@ -1,7 +1,7 @@
-{{ define "content" }}
+﻿{{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-archive-fill"></i> {{ .L.codigo_lote }} — {{ if .L.producto_nombre }}{{ .L.producto_nombre }}{{ else }}{{ .L.materia_nombre }}{{ end }}</h4>
-  <div class="d-flex gap-2">
+  <h4 class="mb-0"><i class="bi bi-archive-fill"></i> Inventario: {{ .L.codigo_lote }} — {{ if .L.producto_nombre }}{{ .L.producto_nombre }}{{ else }}{{ .L.materia_nombre }}{{ end }}</h4>
+  <div class="d-flex gap-2 header-btns">
     <a class="btn btn-outline-primary btn-sm" href="/lotes/{{ .L.codigo_lote }}/editar"><i class="bi bi-pencil"></i> Editar</a>
     <a class="btn btn-outline-secondary btn-sm" href="/lotes"><i class="bi bi-arrow-left"></i> Volver</a>
   </div>
@@ -12,7 +12,6 @@
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stock">Stock / Ubicaciones</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-movs">Movimientos</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-origen">Origen</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-destino">Destino</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-prov">Proveedores</button></li>
 </ul>
 
@@ -28,28 +27,28 @@
           <div class="col-md-3"><strong>Unidad:</strong> {{ .L.unidad_nombre }}</div>
           <div class="col-md-3"><strong>Fecha:</strong> {{ dateTf .L.fecha_produccion_recepcion }}</div>
           {{ if .L.producto_nombre }}
-          <div class="col-md-6"><strong>Producto:</strong> <a href="/productos/{{ .L.codigo_producto }}">{{ .L.codigo_producto }}</a> — {{ .L.producto_nombre }}</div>
+          <div class="col-md-6"><strong>Producto:</strong> <a href="/productos/{{ .L.codigo_producto }}">{{ .L.codigo_producto }}</a> â€” {{ .L.producto_nombre }}</div>
           {{ end }}
           {{ if .L.materia_nombre }}
-          <div class="col-md-6"><strong>Materia prima:</strong> {{ .L.codigo_materia }} — {{ .L.materia_nombre }}</div>
+          <div class="col-md-6"><strong>Materia prima:</strong> {{ .L.codigo_materia }} â€” {{ .L.materia_nombre }}</div>
           {{ end }}
         </div>
       </div>
     </div>
     <div class="mt-3">
-      <form method="post" action="/lotes/{{ .L.codigo_lote }}/eliminar" onsubmit="return confirm('¿Eliminar lote? Esta acción no se puede deshacer.')">
-        <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-trash"></i> Eliminar lote</button>
+      <form method="post" action="/lotes/{{ .L.codigo_lote }}/eliminar" onsubmit="return confirm('¿Eliminar este registro de inventario? Esta acción no se puede deshacer.')">
+        <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-trash"></i> Eliminar registro de inventario</button>
       </form>
     </div>
   </div>
 
   <div class="tab-pane fade" id="tab-stock">
     <div class="card">
-      <div class="card-header">Stock por ubicación</div>
+      <div class="card-header">Stock por ubicaciÃ³n</div>
       <div class="card-body">
         {{ if .Ubicaciones }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Ubicación</th><th>Cantidad</th><th>Unidad</th></tr></thead>
+          <thead><tr><th>UbicaciÃ³n</th><th>Cantidad</th><th>Unidad</th></tr></thead>
           <tbody>
           {{ range .Ubicaciones }}
             <tr>
@@ -73,7 +72,7 @@
       <div class="card-body">
         {{ if .Movimientos }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Fecha</th><th>Tipo</th><th>Sentido</th><th>Ubicación</th><th>Cantidad</th><th>Referencia</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Sentido</th><th>UbicaciÃ³n</th><th>Cantidad</th><th>Referencia</th></tr></thead>
           <tbody>
           {{ range .Movimientos }}
             <tr>
@@ -96,11 +95,11 @@
 
   <div class="tab-pane fade" id="tab-origen">
     <div class="card">
-      <div class="card-header">Origen (trazabilidad: de dónde vino)</div>
+      <div class="card-header">Origen (trazabilidad: de dÃ³nde vino)</div>
       <div class="card-body">
         {{ if .Origenes }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Lote origen</th><th>Cantidad usada</th><th>Unidad</th></tr></thead>
+          <thead><tr><th>Registro de origen</th><th>Cantidad usada</th><th>Unidad</th></tr></thead>
           <tbody>
           {{ range .Origenes }}
             <tr>
@@ -112,32 +111,7 @@
           </tbody>
         </table>
         {{ else }}
-          <p class="text-muted">Este lote no tiene origen registrado.</p>
-        {{ end }}
-      </div>
-    </div>
-  </div>
-
-  <div class="tab-pane fade" id="tab-destino">
-    <div class="card">
-      <div class="card-header">Destino (lotes que consumen este lote)</div>
-      <div class="card-body">
-        {{ if .Destinos }}
-        <table class="table table-sm mb-0">
-          <thead><tr><th>Lote destino</th><th>Producto destino</th><th>Cantidad usada</th><th>Unidad</th></tr></thead>
-          <tbody>
-          {{ range .Destinos }}
-            <tr>
-              <td><a href="/lotes/{{ .lote_destino }}">{{ .lote_destino }}</a></td>
-              <td>{{ .destino_producto }}</td>
-              <td>{{ money .cantidad_usada }}</td>
-              <td>{{ .unidad_codigo }}</td>
-            </tr>
-          {{ end }}
-          </tbody>
-        </table>
-        {{ else }}
-          <p class="text-muted">Este lote no destino registrado.</p>
+          <p class="text-muted">Este registro de inventario no tiene origen registrado.</p>
         {{ end }}
       </div>
     </div>
@@ -150,7 +124,7 @@
         {{ if .Proveedores }}
         <ul class="list-group list-group-flush">
         {{ range .Proveedores }}
-          <li class="list-group-item">{{ .codigo_proveedor }} — {{ .razon_social_nombres }}</li>
+          <li class="list-group-item">{{ .codigo_proveedor }} â€” {{ .razon_social_nombres }}</li>
         {{ end }}
         </ul>
         {{ else }}

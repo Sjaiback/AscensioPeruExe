@@ -44,6 +44,10 @@ type Product struct {
 }
 
 type Customer struct {
+	FirstName      string
+	LastName       string
+	DocumentType   string
+	Address        string
 	ID             int64
 	Name           string
 	Email          string
@@ -77,6 +81,7 @@ type Order struct {
 
 type Store struct {
 	Pool *pgxpool.Pool
+	CRM *pgxpool.Pool
 }
 
 var ErrNotFound = errors.New("cliente no encontrado")
@@ -86,6 +91,12 @@ func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
 // Migrate applies idempotent schema upgrades at startup.
 func (s *Store) Migrate(ctx context.Context) error {
 	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS customer_social_identities(provider TEXT NOT NULL CHECK(provider IN ('google','github','facebook')),subject TEXT NOT NULL,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(provider,subject),UNIQUE(customer_id,provider))`,
+		`ALTER TABLE customers ADD COLUMN IF NOT EXISTS first_name TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS last_name TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS document_type TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT ''`,
+		`CREATE TABLE IF NOT EXISTS crm_customer_outbox(customer_id BIGINT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, version BIGINT NOT NULL DEFAULT 1, attempts INTEGER NOT NULL DEFAULT 0, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+		`CREATE OR REPLACE FUNCTION queue_crm_customer() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO crm_customer_outbox(customer_id) VALUES(NEW.id) ON CONFLICT(customer_id) DO UPDATE SET version=crm_customer_outbox.version+1,attempts=0,updated_at=now(); RETURN NEW; END $$`,
+		`DROP TRIGGER IF EXISTS customers_crm_queue ON customers`,
+		`CREATE TRIGGER customers_crm_queue AFTER INSERT OR UPDATE OF name,email,first_name,last_name,phone,document_type,document_number,country,city,address ON customers FOR EACH ROW EXECUTE FUNCTION queue_crm_customer()`,
 		`ALTER TABLE customers ADD COLUMN IF NOT EXISTS google_email text`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_google_email ON customers (google_email) WHERE google_email IS NOT NULL`,
 	}
@@ -285,6 +296,7 @@ func (s *Store) queryCustomer(ctx context.Context, sql string, args ...any) (*Cu
 	if err != nil {
 		return nil, err
 	}
+	if err := s.Pool.QueryRow(ctx, `SELECT first_name,last_name,document_type,address FROM customers WHERE id=$1`,c.ID).Scan(&c.FirstName,&c.LastName,&c.DocumentType,&c.Address); err != nil { return nil,err }
 	return &c, nil
 }
 
@@ -297,17 +309,25 @@ func (s *Store) TouchLogin(ctx context.Context, id int64, locale string) error {
 // catalog_access as "pending" so the admin must approve access before the
 // authenticated catalog becomes visible (mirrors PHP client-register).
 func (s *Store) CreateCustomer(ctx context.Context, c Customer) (int64, string, error) {
+	tx,err:=s.Pool.Begin(ctx)
+	if err!=nil { return 0,"",err };defer tx.Rollback(ctx)
+	c.Email=strings.ToLower(strings.TrimSpace(c.Email))
+	if _,err=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtext($1))`,c.Email);err!=nil { return 0,"",err }
+	var exists bool
+	if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM customers WHERE lower(email)=$1)`,c.Email).Scan(&exists);err!=nil { return 0,"",err }
+	if exists { return 0,"exists",fmt.Errorf("El correo ya está registrado") }
 	var id int64
-	err := s.Pool.QueryRow(ctx, `INSERT INTO customers
-  (name,email,phone,document_number,country,city,status,catalog_access,password_hash,preferred_language,internal_notes,google_email)
-  VALUES ($1,$2,$3,$4,$5,$6,'active','pending',$7,$8,$9,$10) RETURNING id`,
-		c.Name, c.Email, c.Phone, c.DocumentNumber, c.Country, c.City, c.PasswordHash, c.PreferredLang, c.InternalNotes, nilIfEmpty(c.GoogleEmail)).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO customers
+  (name,email,phone,document_number,country,city,status,catalog_access,password_hash,preferred_language,internal_notes,google_email,first_name,last_name,document_type,address)
+  VALUES ($1,$2,$3,$4,$5,$6,'active','pending',$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+		c.Name, c.Email, c.Phone, c.DocumentNumber, c.Country, c.City, c.PasswordHash, c.PreferredLang, c.InternalNotes, nilIfEmpty(c.GoogleEmail),c.FirstName,c.LastName,c.DocumentType,c.Address).Scan(&id)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return 0, "exists", err
 		}
 		return 0, "", err
 	}
+	if err=tx.Commit(ctx);err!=nil { return 0,"",err }
 	return id, "created", nil
 }
 

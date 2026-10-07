@@ -18,7 +18,8 @@ func nav(active string) []NavItem {
 		{"/clientes", "bi-person-hearts", "Clientes"},
 		{"/productos", "bi-box-seam", "Productos"},
 		{"/pedidos", "bi-cart3", "Pedidos"},
-		{"/lotes", "bi-stack", "Lotes"},
+		{"/lotes", "bi-stack", "Inventario"},
+		{"/inventario", "bi-boxes", "Hilos y materias primas"},
 		{"/compras", "bi-bag-check", "Compras"},
 		{"/pagos", "bi-cash-stack", "Pagos"},
 	}

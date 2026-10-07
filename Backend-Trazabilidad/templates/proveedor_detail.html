@@ -1,7 +1,7 @@
-{{ define "content" }}
+﻿{{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
   <h4 class="mb-0"><i class="bi bi-truck"></i> Proveedor {{ .R.codigo_proveedor }}</h4>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 header-btns">
     <a class="btn btn-outline-primary" href="/proveedores/{{ .R.codigo_proveedor }}/editar"><i class="bi bi-pencil"></i> Editar</a>
     <a class="btn btn-outline-secondary" href="/proveedores"><i class="bi bi-arrow-left"></i> Volver</a>
   </div>
@@ -13,29 +13,28 @@
       <div class="card-header">Datos Generales</div>
       <div class="card-body">
         <table class="table table-sm mb-0">
-          <tr><th style="width:200px">Código</th><td>{{ .R.codigo_proveedor }}</td></tr>
-          <tr><th>Razón Social / Nombres</th><td>{{ .R.razon_social_nombres }}</td></tr>
+          <tr><th style="width:200px">CÃ³digo</th><td>{{ .R.codigo_proveedor }}</td></tr>
+          <tr><th>RazÃ³n Social / Nombres</th><td>{{ .R.razon_social_nombres }}</td></tr>
           <tr><th>RUC / Documento</th><td>{{ .R.ruc_documento }}</td></tr>
           <tr><th>Tipo de Proveedor</th><td>{{ .R.tipo_proveedor }}</td></tr>
           <tr><th>Estado</th><td><span class="{{ statusBG .R.estado }}">{{ .R.estado }}</span></td></tr>
           <tr><th>Fecha de Registro</th><td>{{ datef .R.fecha_registro }}</td></tr>
           <tr><th>Moneda</th><td>{{ .R.moneda_codigo }} {{ if .R.moneda_nombre }}- {{ .R.moneda_nombre }}{{ end }}</td></tr>
           <tr><th>Nivel de Criticidad</th><td>{{ .R.nivel_criticidad }}</td></tr>
-          <tr><th>Plazo Entrega (días)</th><td>{{ .R.plazo_entrega_dias }}</td></tr>
+          <tr><th>Plazo Entrega (dÃ­as)</th><td>{{ .R.plazo_entrega_dias }}</td></tr>
           <tr><th>Condiciones de Compra</th><td>{{ .R.condiciones_compra }}</td></tr>
-          <tr><th>Forma de Pago Pactada</th><td>{{ .R.forma_pago_pactada }}</td></tr>
-          <tr><th>Incoterm</th><td>{{ .R.incoterm }}</td></tr>
           <tr><th>Observaciones</th><td>{{ .R.observaciones }}</td></tr>
         </table>
       </div>
     </div>
 
+    {{ if .Fiscal }}<div class="card mb-3"><div class="card-header">Proveedor principal de materia prima</div><div class="card-body"><a class="btn btn-outline-primary mb-3" href="/inventario?proveedor={{ .R.codigo_proveedor }}">Ver hilos y existencias</a><dl class="row"><dt class="col-sm-5">Nombre comercial</dt><dd class="col-sm-7">{{ .Fiscal.nombre_comercial }}</dd><dt class="col-sm-5">Tipo de contribuyente</dt><dd class="col-sm-7">{{ .Fiscal.tipo_contribuyente }}</dd><dt class="col-sm-5">Estado / condición</dt><dd class="col-sm-7">{{ .Fiscal.estado_contribuyente }} / {{ .Fiscal.condicion_contribuyente }}</dd><dt class="col-sm-5">Inscripción</dt><dd class="col-sm-7">{{ datef .Fiscal.fecha_inscripcion }}</dd><dt class="col-sm-5">Inicio de actividades</dt><dd class="col-sm-7">{{ datef .Fiscal.inicio_actividades }}</dd><dt class="col-sm-5">Actividad principal</dt><dd class="col-sm-7">{{ .Fiscal.actividad_principal }}</dd><dt class="col-sm-5">Comercio exterior</dt><dd class="col-sm-7">{{ .Fiscal.comercio_exterior }}</dd></dl><small class="text-muted">{{ .Fiscal.fuente }}</small></div></div>{{ end }}
     <div class="card mb-3">
       <div class="card-header">Productos que Suministra</div>
       <div class="card-body">
         {{ if .Productos }}
         <table class="table table-sm table-hover mb-0">
-          <thead><tr><th>Código</th><th>Nombre Comercial</th></tr></thead>
+          <thead><tr><th>CÃ³digo</th><th>Nombre Comercial</th></tr></thead>
           <tbody>
           {{ range .Productos }}
             <tr><td>{{ .codigo_producto }}</td><td>{{ .nombre_comercial }}</td></tr>
@@ -90,9 +89,9 @@
         {{ range .Certificados }}
         <div class="mb-2 pb-2 border-bottom">
           <strong>{{ .certificado_nombre }}</strong><br>
-          <small class="text-muted">N° {{ .numero_certificado }}<br>
-          Emisión: {{ datef .fecha_emision }} | Vence: {{ datef .fecha_vencimiento }}<br>
-          {{ if .ubicacion_documento }}Ubicación: {{ .ubicacion_documento }}{{ end }}</small>
+          <small class="text-muted">NÂ° {{ .numero_certificado }}<br>
+          EmisiÃ³n: {{ datef .fecha_emision }} | Vence: {{ datef .fecha_vencimiento }}<br>
+          {{ if .ubicacion_documento }}UbicaciÃ³n: {{ .ubicacion_documento }}{{ end }}</small>
         </div>
         {{ end }}
         {{ else }}
@@ -103,7 +102,7 @@
   </div>
 </div>
 
-<form method="post" action="/proveedores/{{ .R.codigo_proveedor }}/eliminar" class="mt-3" onsubmit="return confirm('¿Está seguro de eliminar este proveedor?')">
+<form method="post" action="/proveedores/{{ .R.codigo_proveedor }}/eliminar" class="mt-3" onsubmit="return confirm('Â¿EstÃ¡ seguro de eliminar este proveedor?')">
   <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar proveedor</button>
 </form>
 {{ end }}

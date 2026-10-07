@@ -5,9 +5,11 @@ import {useTranslations} from 'next-intl';
 import {useEffect, useState} from 'react';
 import {LogOut, UserRound} from 'lucide-react';
 import {LoginModal} from '@/components/account/login-modal';
+import {CompleteProfileModal,type CustomerProfile} from '@/components/account/complete-profile-modal';
+import {SocialEmailModal} from '@/components/account/social-email-modal';
 import {backendBrowserURL} from '@/lib/backend';
 
-type Session = {authenticated:boolean; csrf:string; customer?:{name:string; email:string}; providers?:{google?:boolean;github?:boolean;facebook?:boolean}};
+type Session = {authenticated:boolean; csrf:string; customer?:CustomerProfile;socialVerification?:{provider:string;email:string}; providers?:{google?:boolean;github?:boolean;facebook?:boolean}};
 
 function shortName(name?: string) {
   if (!name) return '';
@@ -34,6 +36,7 @@ export function AccountTrigger() {
       const url = window.location.pathname + window.location.search;
       history.replaceState(null, '', url);
     }
+    if(new URLSearchParams(window.location.search).has('social_error')) setModalOpen(true);
   }, []);
 
   async function logout() {
@@ -79,6 +82,8 @@ export function AccountTrigger() {
           setModalOpen(false);
         }}
       />
+      {session?.authenticated && session.customer && !session.customer.profileComplete ? <CompleteProfileModal key={session.customer.email} customer={session.customer} csrf={session.csrf} onComplete={()=>{fetch(backendBrowserURL('/session'),{credentials:'include'}).then(r=>r.json()).then(setSession).catch(()=>{});}}/> : null}
+      {!session?.authenticated && session?.socialVerification ? <SocialEmailModal key={session.socialVerification.provider} initialEmail={session.socialVerification.email} csrf={session.csrf} onComplete={()=>{fetch(backendBrowserURL('/session'),{credentials:'include'}).then(r=>r.json()).then(setSession).catch(()=>{});}}/> : null}
     </>
   );
 }

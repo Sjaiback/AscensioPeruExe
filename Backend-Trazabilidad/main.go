@@ -10,7 +10,7 @@ import (
 func main() {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://postgres:Sebas0203@localhost:5432/CRM_Ascencio?sslmode=disable"
+		log.Fatal("Configura DATABASE_URL para conectar el ERP; no se utilizan credenciales incorporadas.")
 	}
 
 	db, err := sql.Open("pgx", dsn)
@@ -113,6 +113,12 @@ func main() {
 	mux.HandleFunc("POST /lotes/{id}/eliminar", app.hLoteDelete)
 
 	// ── Compras ──
+	mux.HandleFunc("GET /inventario", app.hInventario)
+	mux.HandleFunc("GET /inventario/{id}", app.hHiloDetail)
+	mux.HandleFunc("POST /inventario/lotes/{id}/salida", app.hHiloSalida)
+	mux.HandleFunc("POST /compras/{id}/materias", app.hCompraMateriaAdd)
+	mux.HandleFunc("GET /compras/{id}/materias", app.hCompraMateriaForm)
+	mux.HandleFunc("POST /compras/{id}/recibir/{item}", app.hCompraMateriaReceive)
 	mux.HandleFunc("GET /compras", app.hComprasList)
 	mux.HandleFunc("GET /compras/nuevo", app.hCompraNuevoForm)
 	mux.HandleFunc("POST /compras/nuevo", app.hCompraNuevoSave)

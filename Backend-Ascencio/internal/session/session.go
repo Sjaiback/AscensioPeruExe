@@ -27,6 +27,7 @@ type LastOrder struct {
 }
 
 type Store struct {
+	PendingSocial *PendingSocial `json:"ps,omitempty"`
 	Nonce      string         `json:"n,omitempty"`
 	CSRF       string         `json:"c,omitempty"`
 	Cart       map[string]int `json:"cart,omitempty"`
@@ -37,6 +38,17 @@ type Store struct {
 	ClaimMail  bool           `json:"lm,omitempty"`
 	OAuthState string         `json:"os,omitempty"`
 	fresh      bool           `json:"-"`
+}
+
+type PendingSocial struct {
+    Provider string `json:"provider"`
+    Subject string `json:"subject"`
+    Email string `json:"email"`
+    Name string `json:"name"`
+    FirstName string `json:"firstName"`
+    LastName string `json:"lastName"`
+    Nonce string `json:"nonce"`
+    Expires int64 `json:"expires"`
 }
 
 type Session struct {
@@ -141,6 +153,7 @@ func (s *Session) RotateAndClear() {
 	s.Data.ClaimCode = ""
 	s.Data.ClaimMail = false
 	s.Data.OAuthState = ""
+	s.Data.PendingSocial = nil
 	s.ResetID()
 }
 

@@ -107,7 +107,7 @@ func (a *App) hLoteNuevoSave(w http.ResponseWriter, r *http.Request) {
 		_, _ = db.Exec(`INSERT OR IGNORE INTO lote_proveedores(codigo_lote,codigo_proveedor) VALUES (?,?)`, codigo, prov)
 	}
 
-	redirectMsg(w, r, "/lotes/"+codigo, "Lote creado correctamente", "success")
+	redirectMsg(w, r, "/lotes/"+codigo, "Registro de inventario creado correctamente", "success")
 }
 
 func (a *App) hLoteDetail(w http.ResponseWriter, r *http.Request) {
@@ -147,17 +147,11 @@ func (a *App) hLoteDetail(w http.ResponseWriter, r *http.Request) {
 		FROM lote_relaciones lr
 		LEFT JOIN lotes l2 ON l2.codigo_lote=lr.lote_origen
 		WHERE lr.lote_destino=?`, id)
-	destinos, _ := qAll(db, `SELECT lr.lote_destino, lr.lote_origen, lr.cantidad_usada, lr.unidad_codigo,
-		COALESCE(p.nombre_comercial,'') AS destino_producto
-		FROM lote_relaciones lr
-		LEFT JOIN lotes l2 ON l2.codigo_lote=lr.lote_destino
-		LEFT JOIN productos p ON p.codigo_producto=l2.codigo_producto
-		WHERE lr.lote_origen=?`, id)
 
 	data := map[string]any{
 		"Active": "/lotes", "Nav": nav("/lotes"), "L": row,
 		"Proveedores": proveedores, "Ubicaciones": ubicaciones,
-		"Movimientos": movimientos, "Origenes": origenes, "Destinos": destinos,
+		"Movimientos": movimientos, "Origenes": origenes,
 	}
 	a.render(w, r, "lote_detail", data)
 }
@@ -228,7 +222,7 @@ func (a *App) hLoteEditSave(w http.ResponseWriter, r *http.Request) {
 		_, _ = db.Exec(`INSERT OR IGNORE INTO lote_proveedores(codigo_lote,codigo_proveedor) VALUES (?,?)`, id, prov)
 	}
 
-	redirectMsg(w, r, "/lotes/"+id, "Lote actualizado", "success")
+	redirectMsg(w, r, "/lotes/"+id, "Inventario actualizado", "success")
 }
 
 func (a *App) hLoteDelete(w http.ResponseWriter, r *http.Request) {

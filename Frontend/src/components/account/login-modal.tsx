@@ -7,6 +7,7 @@ import Link from 'next/link';
 import {useLocale} from 'next-intl';
 import {Facebook, Github, LoaderCircle, LockKeyhole, Mail, Search, User} from 'lucide-react';
 import {backendBrowserURL} from '@/lib/backend';
+import {customerCountries as countries} from '@/lib/customer-countries';
 
 export type LoginSuccessPayload = {
   authenticated: boolean;
@@ -42,7 +43,6 @@ type LoginModalProps = {
   privacyLabel?: string;
 };
 
-const countries = ['PE', 'US', 'MX', 'AR', 'CL', 'CO', 'ES', 'IT', 'FR', 'PL', 'BO', 'EC', 'CR', 'PA', 'UY'];
 
 export function LoginModal({
   isOpen,
@@ -76,12 +76,13 @@ export function LoginModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
   const [notice, setNotice] = useState('');
   const [country, setCountry] = useState('PE');
-  const [docType, setDocType] = useState<'dni' | 'ruc'>('dni');
+  const [docType, setDocType] = useState<'dni' | 'ce' | 'pasaporte' | 'otro'>('dni');
   const [documentNumber, setDocumentNumber] = useState('');
   const [docLoading, setDocLoading] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -94,6 +95,7 @@ export function LoginModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if(new URLSearchParams(window.location.search).has('social_error')) setError('No pudimos completar el acceso social. Vuelve a intentarlo o usa tu correo y contraseña.');
     let active = true;
     fetch(backendBrowserURL('/session'), {credentials: 'include'})
       .then(response => response.json())
@@ -232,7 +234,7 @@ export function LoginModal({
 
   async function lookupDocument() {
     const number = documentNumber.replace(/\D/g, '');
-    const expectedLen = docType === 'dni' ? 8 : 11;
+    const expectedLen = 8;
     if (number.length !== expectedLen) {
       setError(docType === 'dni' ? 'Ingresa un DNI de 8 dígitos.' : 'Ingresa un RUC de 11 dígitos.');
       return;
@@ -246,7 +248,7 @@ export function LoginModal({
         const reason = payload?.error === 'csrf' ? 'Sesión caducada. Recarga la página.' : payload?.error === 'no_configurado' ? 'La verificación de DNI/RUC no está configurada.' : payload?.message ?? 'No se pudo verificar el documento.';
         throw new Error(reason);
       }
-      if (payload?.name) setName(payload.name);
+      if (payload?.name) setNotice(`Documento encontrado: ${payload.name}. Confirma tus nombres y apellidos.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo verificar el documento.');
     } finally {
@@ -256,13 +258,13 @@ export function LoginModal({
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const number = documentNumber.replace(/\D/g, '');
-    if (!name.trim() || !email || !password || !acceptTerms) {
+    const number = documentNumber.trim();
+    if (!name.trim() || !lastName.trim() || !email || !password || !acceptTerms) {
       setError('Completa todos los campos y acepta los términos para continuar.');
       return;
     }
-    if (number.length !== (docType === 'dni' ? 8 : 11)) {
-      setError(docType === 'dni' ? 'Ingresa un DNI de 8 dígitos.' : 'Ingresa un RUC de 11 dígitos.');
+    if (docType === 'dni' ? !/^\d{8}$/.test(number) : !/^[A-Za-z0-9-]{4,30}$/.test(number)) {
+      setError('Ingresa un documento personal válido. El DNI debe tener 8 dígitos.');
       return;
     }
     setLoading(true);
@@ -274,6 +276,8 @@ export function LoginModal({
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           name: name.trim(),
+          firstName: name.trim(),
+          lastName: lastName.trim(),
           email: email.trim(),
           country,
           documentType: docType.toUpperCase(),
@@ -507,42 +511,50 @@ export function LoginModal({
           )
         ) : (
           <form onSubmit={handleRegister} noValidate>
+            {notice ? <p className="login-modal-notice">{notice}</p> : null}
             <label className="login-modal-label">
-              DNI o RUC
+              Documento personal
               <span className="login-modal-doc">
-                <select className="login-modal-select login-modal-doc-type" value={docType} onChange={event => {setDocType(event.target.value as 'dni' | 'ruc'); setDocumentNumber('');}}>
+                <select className="login-modal-select login-modal-doc-type" value={docType} onChange={event => {setDocType(event.target.value as typeof docType); setDocumentNumber('');}}>
                   <option value="dni">DNI</option>
-                  <option value="ruc">RUC</option>
+                  <option value="ce">Carné de extranjería</option>
+                  <option value="pasaporte">Pasaporte</option>
+                  <option value="otro">Otro</option>
                 </select>
                 <input
                   type="text"
                   name="document_number"
-                  inputMode="numeric"
+                  inputMode={docType === 'dni' ? 'numeric' : 'text'}
                   autoComplete="off"
-                  placeholder={docType === 'dni' ? '8 dígitos' : '11 dígitos'}
+                  placeholder={docType === 'dni' ? '8 dígitos' : 'Número de documento'}
                   value={documentNumber}
-                  onChange={event => {setDocumentNumber(event.target.value.replace(/\D/g, '').slice(0, docType === 'dni' ? 8 : 11)); if (error) setError('');}}
+                  onChange={event => {setDocumentNumber((docType === 'dni' ? event.target.value.replace(/\D/g, '') : event.target.value).slice(0, docType === 'dni' ? 8 : 30)); if (error) setError('');}}
                   required
                 />
-                <button type="button" className="login-modal-search" onClick={lookupDocument} disabled={docLoading} aria-label="Buscar documento">
+                {docType === 'dni' ? <button type="button" className="login-modal-search" onClick={lookupDocument} disabled={docLoading} aria-label="Buscar documento">
                   {docLoading ? <LoaderCircle size={16} className="login-modal-spin" /> : <Search size={16} />}
-                </button>
+                </button> : null}
               </span>
             </label>
 
             <label className="login-modal-label">
-              Nombre completo
+              Nombres
               <span className="login-modal-input">
                 <User size={16} />
                 <input
                   type="text"
                   name="name"
-                  autoComplete="name"
+                  autoComplete="given-name"
                   value={name}
                   onChange={event => {setName(event.target.value); if (error) setError('');}}
                   required
                 />
               </span>
+            </label>
+
+            <label className="login-modal-label">
+              Apellidos
+              <span className="login-modal-input"><User size={16}/><input autoComplete="family-name" value={lastName} onChange={event => setLastName(event.target.value)} required maxLength={100}/></span>
             </label>
 
             <label className="login-modal-label">
@@ -565,7 +577,7 @@ export function LoginModal({
               País
               <span className="login-modal-input">
                 <select className="login-modal-select" name="country" value={country} onChange={event => setCountry(event.target.value)}>
-                  {countries.map(code => <option key={code} value={code}>{code}</option>)}
+                  {countries.map(([code,name]) => <option key={code} value={code}>{name}</option>)}
                 </select>
               </span>
             </label>

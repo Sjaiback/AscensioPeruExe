@@ -1,47 +1,16 @@
 {{ define "content" }}
-<div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-people"></i> Clientes</h4>
-  <a class="btn btn-primary" href="/clientes/nuevo"><i class="bi bi-plus-lg"></i> Nuevo cliente</a>
-</div>
-
-<div class="card mb-4">
-  <div class="card-body py-2">
-  <form method="get" class="row g-2 align-items-center">
-    <div class="col-md-8">
-      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, razón social, comercial, RUC o tipo...">
-    </div>
-    <div class="col-md-4 d-flex gap-2">
-      <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
-      <a class="btn btn-outline-secondary" href="/clientes"><i class="bi bi-x"></i> Limpiar</a>
-    </div>
-  </form>
-  </div>
-</div>
-
-<div class="card">
-  <div class="table-responsive">
-  <table class="table table-hover mb-0">
-    <thead><tr><th>Código</th><th>Razón Social</th><th>Nombre Comercial</th><th>RUC</th><th>Tipo</th><th>Estado</th><th>Mercado</th><th>Responsable</th><th></th></tr></thead>
-    <tbody>
-    {{ range .Rows }}
-      <tr>
-        <td><a href="/clientes/{{ .codigo_cliente }}">{{ .codigo_cliente }}</a></td>
-        <td>{{ .razon_social }}</td>
-        <td>{{ .nombre_comercial }}</td>
-        <td>{{ .ruc_tax_id }}</td>
-        <td>{{ .tipo_cliente }}</td>
-        <td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td>
-        <td>{{ .mercado_nombre }}</td>
-        <td>{{ .responsable_nombre }}</td>
-        <td class="text-end">
-          <a class="btn btn-sm btn-outline-primary" href="/clientes/{{ .codigo_cliente }}">Abrir</a>
-        </td>
-      </tr>
-    {{ else }}
-      <tr><td colspan="9" class="text-center text-muted py-4">No se encontraron clientes</td></tr>
-    {{ end }}
-    </tbody>
-  </table>
-  </div>
-</div>
+<div class="d-flex justify-content-between align-items-center page-header"><h4 class="mb-0">Clientes</h4>
+<div class="d-flex gap-2"><a class="btn btn-outline-primary" href="/clientes/nuevo?perfil=B2C">Nuevo particular</a><a class="btn btn-primary" href="/clientes/nuevo?perfil=B2B">Nueva empresa</a></div></div>
+<div class="card mb-4"><div class="card-body"><form method="get" class="row g-2">
+<div class="col-md-6"><input name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por nombre, empresa, documento o correo" aria-label="Buscar clientes"></div>
+<div class="col-md-3"><select name="perfil" class="form-select" aria-label="Filtrar por perfil"><option value="">Todos los perfiles</option><option value="B2C" {{ if eq .Perfil "B2C" }}selected{{ end }}>Particulares · B2C</option><option value="B2B" {{ if eq .Perfil "B2B" }}selected{{ end }}>Empresas · B2B</option></select></div>
+<div class="col-md-3 d-flex gap-2"><button class="btn btn-outline-primary">Buscar</button><a class="btn btn-outline-secondary" href="/clientes">Limpiar</a></div></form></div></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover mb-0">
+<thead><tr><th>Código</th><th>Nombre / Empresa</th><th>Perfil</th><th>Documento</th><th>Contacto</th><th>Canal</th><th>Estado</th><th>País</th><th></th></tr></thead><tbody>
+{{ range .Rows }}<tr><td><a href="/clientes/{{ .codigo_cliente }}">{{ .codigo_cliente }}</a></td><td>{{ .nombre_cliente }}{{ if eq .perfil_cliente "B2B" }}<small class="d-block text-muted">{{ .nombre_comercial }}</small>{{ end }}</td>
+<td>{{ if eq .perfil_cliente "B2C" }}<span class="badge text-bg-info">Particular · B2C</span>{{ else }}<span class="badge text-bg-primary">Empresa · B2B</span><small class="d-block text-muted">{{ .tipo_cliente }}</small>{{ end }}</td>
+<td>{{ if eq .perfil_cliente "B2C" }}{{ .tipo_documento }} {{ .documento_numero }}{{ else }}{{ .ruc_tax_id }}{{ end }}</td><td>{{ .correo }}</td><td>{{ .canal_venta }}</td><td><span class="{{ statusBG .estado }}">{{ .estado }}</span></td><td>{{ .mercado_nombre }}</td>
+<td><a class="btn btn-sm btn-outline-primary" href="/clientes/{{ .codigo_cliente }}">Abrir</a></td></tr>
+{{ else }}<tr><td colspan="9" class="text-center text-muted py-4">No se encontraron clientes.</td></tr>{{ end }}
+</tbody></table></div></div>
 {{ end }}

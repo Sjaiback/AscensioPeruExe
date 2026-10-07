@@ -1,10 +1,10 @@
-{{ define "content" }}
+﻿{{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
   <h4 class="mb-0"><i class="bi bi-cart3"></i> Pedido {{ .R.codigo_pedido }}</h4>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 header-btns">
     <a class="btn btn-outline-secondary" href="/pedidos"><i class="bi bi-arrow-left"></i> Volver</a>
     <a class="btn btn-primary" href="/pedidos/{{ .R.codigo_pedido }}/editar"><i class="bi bi-pencil"></i> Editar</a>
-    <form method="post" action="/pedidos/{{ .R.codigo_pedido }}/eliminar" onsubmit="return confirm('¿Eliminar pedido?');">
+    <form method="post" action="/pedidos/{{ .R.codigo_pedido }}/eliminar" onsubmit="return confirm('Â¿Eliminar pedido?');">
       <button class="btn btn-danger" type="submit"><i class="bi bi-trash"></i> Eliminar</button>
     </form>
   </div>
@@ -21,8 +21,8 @@
         <div class="row">
           <div class="col-md-6">
             <table class="table table-sm mb-0">
-              <tr><th style="width:170px">Código</th><td>{{ .R.codigo_pedido }}</td></tr>
-              <tr><th>Fecha recepción</th><td>{{ dateTf .R.fecha_hora_recepcion }}</td></tr>
+              <tr><th style="width:170px">CÃ³digo</th><td>{{ .R.codigo_pedido }}</td></tr>
+              <tr><th>Fecha recepciÃ³n</th><td>{{ dateTf .R.fecha_hora_recepcion }}</td></tr>
               <tr><th>Cliente</th><td>{{ .R.cliente_nombre }}</td></tr>
               <tr><th>Canal de ingreso</th><td>{{ .R.canal_ingreso }}</td></tr>
             </table>
@@ -31,7 +31,7 @@
             <table class="table table-sm mb-0">
               <tr><th style="width:170px">Vendedor</th><td>{{ .R.vendedor_nombre }}</td></tr>
               <tr><th>Moneda</th><td>{{ .R.moneda_nombre }}</td></tr>
-              <tr><th>Condición de pago</th><td>{{ if .R.condicion_pago }}{{ .R.condicion_pago }}{{ else }}-{{ end }}</td></tr>
+              <tr><th>CondiciÃ³n de pago</th><td>{{ if .R.condicion_pago }}{{ .R.condicion_pago }}{{ else }}-{{ end }}</td></tr>
               <tr><th>Incoterm</th><td>{{ if .R.incoterm }}{{ .R.incoterm }}{{ else }}-{{ end }}</td></tr>
               <tr><th>Entrega prevista</th><td>{{ if .R.fecha_entrega_prevista }}{{ datef .R.fecha_entrega_prevista }}{{ else }}-{{ end }}</td></tr>
             </table>
@@ -45,10 +45,10 @@
 <div class="row g-3 mt-1">
   <div class="col-12">
     <div class="card detail-section">
-      <div class="card-header"><i class="bi bi-list-ul"></i> Detalle de ítems y composición</div>
+      <div class="card-header"><i class="bi bi-list-ul"></i> Detalle de Ã­tems y composiciÃ³n</div>
       <div class="table-responsive">
       <table class="table table-sm align-middle mb-0">
-        <thead><tr><th>Ítem</th><th>Producto</th><th>Descripción</th><th>Cantidad</th><th>Unidad</th><th>Precio</th><th>Subtotal</th></tr></thead>
+        <thead><tr><th>Ãtem</th><th>Producto</th><th>DescripciÃ³n</th><th>Cantidad</th><th>Unidad</th><th>Precio</th><th>Subtotal</th></tr></thead>
         <tbody>
         {{ range $item := .Detalle }}
           <tr>
@@ -62,7 +62,7 @@
           </tr>
           <tr class="table-light">
             <td colspan="7">
-              <small class="text-muted"><i class="bi bi-diagram-2"></i> Composición:</small>
+              <small class="text-muted"><i class="bi bi-diagram-2"></i> ComposiciÃ³n:</small>
               {{ $found := false }}
               {{ range $.Composicion }}
                 {{ if eq .codigo_producto $item.codigo_producto }}
@@ -70,11 +70,11 @@
                   {{ $found = true }}
                 {{ end }}
               {{ end }}
-              {{ if not $found }}<span class="text-muted small">Sin composición registrada</span>{{ end }}
+              {{ if not $found }}<span class="text-muted small">Sin composiciÃ³n registrada</span>{{ end }}
             </td>
           </tr>
         {{ else }}
-          <tr><td colspan="7" class="text-center text-muted py-4">Sin ítems registrados</td></tr>
+          <tr><td colspan="7" class="text-center text-muted py-4">Sin Ã­tems registrados</td></tr>
         {{ end }}
         </tbody>
       </table>
@@ -89,7 +89,7 @@
       <div class="card-header"><i class="bi bi-boxes"></i> Lotes y reservas de inventario</div>
       <div class="table-responsive">
       <table class="table table-sm mb-0">
-        <thead><tr><th>Reserva</th><th>Ítem</th><th>Producto</th><th>Lote</th><th>Ubicación</th><th>Cantidad</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Reserva</th><th>Ãtem</th><th>Producto</th><th>Lote</th><th>UbicaciÃ³n</th><th>Cantidad</th><th>Estado</th></tr></thead>
         <tbody>
         {{ range .Reservas }}
           <tr>
@@ -142,7 +142,7 @@
       <div class="card-header"><i class="bi bi-cash-coin"></i> Pagos aplicados al pedido</div>
       <div class="table-responsive">
       <table class="table table-sm mb-0">
-        <thead><tr><th>Comprobante</th><th>Tipo</th><th>Serie/Numero</th><th>Monto aplicado</th><th>Fecha</th><th>Estado</th><th>Concilió</th></tr></thead>
+        <thead><tr><th>Comprobante</th><th>Tipo</th><th>Serie/Numero</th><th>Monto aplicado</th><th>Fecha</th><th>Estado</th><th>ConciliÃ³</th></tr></thead>
         <tbody>
         {{ range .Pagos }}
           <tr>

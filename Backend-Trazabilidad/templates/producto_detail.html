@@ -1,9 +1,9 @@
-{{ define "content" }}
+﻿{{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-box-seam-fill"></i> {{ .P.codigo_producto }} — {{ .P.nombre_comercial }}</h4>
-  <div class="d-flex gap-2">
+  <h4 class="mb-0"><i class="bi bi-box-seam-fill"></i> {{ .P.codigo_producto }} â€” {{ .P.nombre_comercial }}</h4>
+  <div class="d-flex gap-2 header-btns">
     {{ if .Publicado }}
-    <form method="post" action="/productos/{{ .P.codigo_producto }}/quitar-web" onsubmit="return confirm('¿Quitar esta prenda de la web?')">
+    <form method="post" action="/productos/{{ .P.codigo_producto }}/quitar-web" onsubmit="return confirm('Â¿Quitar esta prenda de la web?')">
       <button class="btn btn-warning btn-sm" type="submit"><i class="bi bi-cloud-arrow-down"></i> Quitar de web</button>
     </form>
     {{ else }}
@@ -16,9 +16,9 @@
 
 <ul class="nav nav-tabs mb-3" id="productoTabs" role="tablist">
   <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-datos">Datos</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-comp">Composición</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ficha">Ficha técnica</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-codcli">Códigos cliente</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-comp">ComposiciÃ³n</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ficha">Ficha tÃ©cnica</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-codcli">CÃ³digos cliente</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-docs">Documentos</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-prov">Proveedores</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cli">Clientes</button></li>
@@ -33,7 +33,7 @@
           <div class="col-md-3"><strong>Estado:</strong> <span class="{{ statusBG .P.estado }}">{{ .P.estado }}</span></div>
           <div class="col-md-3"><strong>Unidad inventario:</strong> {{ .P.unidad_nombre }}</div>
           <div class="col-md-3"><strong>SKU:</strong> {{ .P.sku_interno }}</div>
-          <div class="col-md-3"><strong>Colección:</strong> {{ .P.coleccion_temporada }}</div>
+          <div class="col-md-3"><strong>ColecciÃ³n:</strong> {{ .P.coleccion_temporada }}</div>
           <div class="col-md-3"><strong>Fecha alta:</strong> {{ datef .P.fecha_alta }}</div>
           <div class="col-md-3"><strong>Responsable:</strong> {{ .P.responsable_nombre }}</div>
           <div class="col-md-3"><strong>En la web:</strong>
@@ -50,7 +50,7 @@
       </div>
     </div>
     <div class="mt-3">
-      <form method="post" action="/productos/{{ .P.codigo_producto }}/eliminar" onsubmit="return confirm('¿Eliminar producto? Esta acción no se puede deshacer.')">
+      <form method="post" action="/productos/{{ .P.codigo_producto }}/eliminar" onsubmit="return confirm('Â¿Eliminar producto? Esta acciÃ³n no se puede deshacer.')">
         <button class="btn btn-danger btn-sm" type="submit"><i class="bi bi-trash"></i> Eliminar producto</button>
       </form>
     </div>
@@ -58,7 +58,7 @@
 
   <div class="tab-pane fade" id="tab-comp">
     <div class="card">
-      <div class="card-header">Composición de hilados</div>
+      <div class="card-header">ComposiciÃ³n de hilados</div>
       <div class="card-body">
         {{ if .Composicion }}
         <table class="table table-sm mb-0">
@@ -74,7 +74,7 @@
           </tbody>
         </table>
         {{ else }}
-          <p class="text-muted">Sin composición registrada.</p>
+          <p class="text-muted">Sin composiciÃ³n registrada.</p>
         {{ end }}
       </div>
     </div>
@@ -82,7 +82,7 @@
 
   <div class="tab-pane fade" id="tab-ficha">
     <div class="card">
-      <div class="card-header">Ficha técnica</div>
+      <div class="card-header">Ficha tÃ©cnica</div>
       <div class="card-body">
         {{ if .Ficha.titulo_calibre_hilo }}
         <div class="row g-3">
@@ -96,7 +96,7 @@
           <div class="col-12"><strong>Especificaciones calidad:</strong> {{ .Ficha.especificaciones_calidad }}</div>
         </div>
         {{ else }}
-          <p class="text-muted">Sin ficha técnica registrada.</p>
+          <p class="text-muted">Sin ficha tÃ©cnica registrada.</p>
         {{ end }}
       </div>
     </div>
@@ -104,11 +104,11 @@
 
   <div class="tab-pane fade" id="tab-codcli">
     <div class="card">
-      <div class="card-header">Códigos de cliente</div>
+      <div class="card-header">CÃ³digos de cliente</div>
       <div class="card-body">
         {{ if .CodigosCliente }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Cliente</th><th>Código externo</th></tr></thead>
+          <thead><tr><th>Cliente</th><th>CÃ³digo externo</th></tr></thead>
           <tbody>
           {{ range .CodigosCliente }}
             <tr><td>{{ .codigo_cliente }}</td><td>{{ .codigo_externo_cliente }}</td></tr>
@@ -116,7 +116,7 @@
           </tbody>
         </table>
         {{ else }}
-          <p class="text-muted">Sin códigos de cliente registrados.</p>
+          <p class="text-muted">Sin cÃ³digos de cliente registrados.</p>
         {{ end }}
       </div>
     </div>
@@ -128,7 +128,7 @@
       <div class="card-body">
         {{ if .Documentos }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Tipo</th><th>Versión</th><th>Ubicación</th><th>Fecha</th><th>Motivo</th></tr></thead>
+          <thead><tr><th>Tipo</th><th>VersiÃ³n</th><th>UbicaciÃ³n</th><th>Fecha</th><th>Motivo</th></tr></thead>
           <tbody>
           {{ range .Documentos }}
             <tr>
@@ -155,7 +155,7 @@
         {{ if .Proveedores }}
         <ul class="list-group list-group-flush">
         {{ range .Proveedores }}
-          <li class="list-group-item">{{ .codigo_proveedor }} — {{ .razon_social_nombres }}</li>
+          <li class="list-group-item">{{ .codigo_proveedor }} â€” {{ .razon_social_nombres }}</li>
         {{ end }}
         </ul>
         {{ else }}
@@ -172,7 +172,7 @@
         {{ if .ClientesInteres }}
         <ul class="list-group list-group-flush">
         {{ range .ClientesInteres }}
-          <li class="list-group-item">{{ .codigo_cliente }} — {{ .razon_social }}</li>
+          <li class="list-group-item">{{ .codigo_cliente }} â€” {{ .razon_social }}</li>
         {{ end }}
         </ul>
         {{ else }}

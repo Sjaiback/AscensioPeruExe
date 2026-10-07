@@ -11,16 +11,16 @@ func (a *App) hPedidosList(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	buscar := r.URL.Query().Get("buscar")
 	sqlStr := `SELECT p.codigo_pedido, p.fecha_hora_recepcion, p.estado, p.canal_ingreso, p.fecha_entrega_prevista, p.moneda_codigo,
-		COALESCE(c.razon_social,'') AS cliente_nombre,
+		COALESCE(c.nombre_cliente,'') AS cliente_nombre,
 		COALESCE(t.nombres||' '||t.apellidos,'') AS vendedor_nombre,
 		(SELECT COUNT(*) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS n_items,
 		(SELECT ROUND(SUM(d.cantidad*d.precio_unitario),2) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS total
 		FROM pedidos p
-		LEFT JOIN clientes c ON c.codigo_cliente=p.codigo_cliente
+		LEFT JOIN vw_clientes_identidad c ON c.codigo_cliente=p.codigo_cliente
 		LEFT JOIN trabajadores t ON t.codigo_trabajador=p.vendedor_responsable`
 	args := []any{}
 	if buscar != "" {
-		sqlStr += ` WHERE p.codigo_pedido LIKE ? OR COALESCE(c.razon_social,'') LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
+		sqlStr += ` WHERE p.codigo_pedido LIKE ? OR COALESCE(c.nombre_cliente,'') LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
 		b := "%" + buscar + "%"
 		args = append(args, b, b, "%"+lowerStr(buscar)+"%", b)
 	}
@@ -48,7 +48,7 @@ func (a *App) hPedidoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	codigo, _ := nextCode(db, "pedidos", "codigo_pedido", "PED-")
 	now := time.Now().Format("2006-01-02 15:04:05")
-	clientes, _ := opts(db, "SELECT codigo_cliente, razon_social FROM clientes ORDER BY razon_social")
+	clientes, _ := opts(db, "SELECT codigo_cliente, nombre_cliente FROM vw_clientes_identidad ORDER BY nombre_cliente")
 	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
 	trabajadores, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
 	productos, _ := opts(db, "SELECT codigo_producto, nombre_comercial FROM productos ORDER BY nombre_comercial")
@@ -170,11 +170,11 @@ func (a *App) hPedidoNuevoSave(w http.ResponseWriter, r *http.Request) {
 func (a *App) hPedidoDetail(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
-	row, err := qOne(db, `SELECT p.*, COALESCE(c.razon_social,'') AS cliente_nombre,
+	row, err := qOne(db, `SELECT p.*, COALESCE(c.nombre_cliente,'') AS cliente_nombre,
 		COALESCE(m.nombre,'') AS moneda_nombre,
 		COALESCE(t.nombres||' '||t.apellidos,'') AS vendedor_nombre
 		FROM pedidos p
-		LEFT JOIN clientes c ON c.codigo_cliente=p.codigo_cliente
+		LEFT JOIN vw_clientes_identidad c ON c.codigo_cliente=p.codigo_cliente
 		LEFT JOIN monedas m ON m.codigo=p.moneda_codigo
 		LEFT JOIN trabajadores t ON t.codigo_trabajador=p.vendedor_responsable
 		WHERE p.codigo_pedido=?`, id)
@@ -228,7 +228,7 @@ func (a *App) hPedidoEditForm(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/pedidos", "Pedido no encontrado", "danger")
 		return
 	}
-	clientes, _ := opts(db, "SELECT codigo_cliente, razon_social FROM clientes ORDER BY razon_social")
+	clientes, _ := opts(db, "SELECT codigo_cliente, nombre_cliente FROM vw_clientes_identidad ORDER BY nombre_cliente")
 	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
 	trabajadores, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
 	productos, _ := opts(db, "SELECT codigo_producto, nombre_comercial FROM productos ORDER BY nombre_comercial")

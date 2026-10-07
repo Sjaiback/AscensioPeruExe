@@ -66,11 +66,11 @@ func (a *App) hProveedorNuevoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err = tx.Exec(`INSERT INTO proveedores(codigo_proveedor,razon_social_nombres,ruc_documento,tipo_proveedor,estado,fecha_registro,moneda_codigo,condiciones_compra,plazo_entrega_dias,forma_pago_pactada,incoterm,nivel_criticidad,observaciones)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		codigo, f.Get("razon_social_nombres"), f.Get("ruc_documento"), f.Get("tipo_proveedor"),
+		VALUES (?,?,?,COALESCE(NULLIF(?,''),'OTRO'),?,COALESCE(NULLIF(?,'')::date,CURRENT_DATE),?,?,?,?,?,?,?)`,
+		codigo, f.Get("razon_social_nombres"), nullableInventoryText(f.Get("ruc_documento")), f.Get("tipo_proveedor"),
 		f.Get("estado"), f.Get("fecha_registro"), monedaVal, f.Get("condiciones_compra"),
-		f.Get("plazo_entrega_dias"), f.Get("forma_pago_pactada"), f.Get("incoterm"),
-		f.Get("nivel_criticidad"), f.Get("observaciones"))
+		parseFloatOpt(f.Get("plazo_entrega_dias")), nil, nil,
+		nullableInventoryText(f.Get("nivel_criticidad")), f.Get("observaciones"))
 	if err != nil {
 		tx.Rollback()
 		redirectMsg(w, r, "/proveedores/nuevo", "Error al guardar proveedor: "+err.Error(), "danger")
@@ -111,6 +111,7 @@ func (a *App) hProveedorDetail(w http.ResponseWriter, r *http.Request) {
 		"Contactos": contactos, "Direcciones": direcciones,
 		"Certificados": certificados, "Productos": productos,
 	}
+	data["Fiscal"], _ = qOne(db, `SELECT * FROM proveedor_datos_fiscales WHERE codigo_proveedor=?`, id)
 	a.render(w, r, "proveedor_detail", data)
 }
 
@@ -146,11 +147,11 @@ func (a *App) hProveedorEditSave(w http.ResponseWriter, r *http.Request) {
 		monedaVal = moneda
 	}
 	_, err := db.Exec(`UPDATE proveedores SET razon_social_nombres=?, ruc_documento=?, tipo_proveedor=?, estado=?,
-		moneda_codigo=?, condiciones_compra=?, plazo_entrega_dias=?, forma_pago_pactada=?, incoterm=?, nivel_criticidad=?, observaciones=?
+		moneda_codigo=?, condiciones_compra=?, plazo_entrega_dias=?, nivel_criticidad=?, observaciones=?
 		WHERE codigo_proveedor=?`,
 		f.Get("razon_social_nombres"), f.Get("ruc_documento"), f.Get("tipo_proveedor"), f.Get("estado"),
-		monedaVal, f.Get("condiciones_compra"), f.Get("plazo_entrega_dias"), f.Get("forma_pago_pactada"),
-		f.Get("incoterm"), f.Get("nivel_criticidad"), f.Get("observaciones"), id)
+		monedaVal, f.Get("condiciones_compra"), parseFloatOpt(f.Get("plazo_entrega_dias")),
+		nullableInventoryText(f.Get("nivel_criticidad")), f.Get("observaciones"), id)
 	if err != nil {
 		redirectMsg(w, r, "/proveedores/"+id+"/editar", "Error: "+err.Error(), "danger")
 		return

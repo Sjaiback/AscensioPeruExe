@@ -76,16 +76,8 @@
             <label class="form-label">Condiciones de Compra</label>
             <input type="text" name="condiciones_compra" value="{{ if eq .Mode "editar" }}{{ .P.condiciones_compra }}{{ end }}" class="form-control">
           </div>
-          <div class="col-md-6">
-            <label class="form-label">Forma de Pago Pactada</label>
-            <input type="text" name="forma_pago_pactada" value="{{ if eq .Mode "editar" }}{{ .P.forma_pago_pactada }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Incoterm</label>
-            <input type="text" name="incoterm" value="{{ if eq .Mode "editar" }}{{ .P.incoterm }}{{ end }}" class="form-control">
-          </div>
           <div class="col-md-12">
-            <label class="form-label">Observaciones</label>
+            <label class="form-label">Observaciones (opcional)</label>
             <textarea name="observaciones" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ .P.observaciones }}{{ end }}</textarea>
           </div>
         </div>

@@ -234,6 +234,9 @@ func GoogleExchange(ctx context.Context, cfg *config.Config, code, redirectURI s
 }
 
 type GoogleUser struct {
+	ID string `json:"id"`
+	FirstName string `json:"given_name"`
+	LastName string `json:"family_name"`
 	Email    string `json:"email"`
 	Name     string `json:"name"`
 	Picture  string `json:"picture"`
@@ -255,7 +258,7 @@ func GoogleUserInfo(ctx context.Context, _ *config.Config, accessToken string) (
 
 // Generic OAuth helpers for GitHub and Facebook. They intentionally use the
 // provider APIs directly so no SDK or browser extension is required.
-type SocialUser struct{ ID, Name, Email string }
+type SocialUser struct{ ID, Name, Email, FirstName, LastName string; EmailVerified bool }
 
 func GithubAuthURL(cfg *config.Config, state, redirectURI string) string {
 	v := url.Values{}
@@ -318,13 +321,15 @@ func GithubUserInfo(ctx context.Context, accessToken string) (*SocialUser, error
 	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(u.Email) == "" {
+	// Always use /user/emails: the public email does not include verification.
+	u.Email = ""
+	{
 		req, _ = http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user/emails", nil)
 		req.Header.Set("Authorization", "Bearer "+accessToken)
 		req.Header.Set("Accept", "application/vnd.github+json")
 		req.Header.Set("User-Agent", "ascencio-backend")
 		r2, e := http.DefaultClient.Do(req)
-		if e == nil {
+		if e == nil && r2.StatusCode==http.StatusOK {
 			defer r2.Body.Close()
 			var emails []struct {
 				Email    string `json:"email"`
@@ -342,12 +347,13 @@ func GithubUserInfo(ctx context.Context, accessToken string) (*SocialUser, error
 				}
 			}
 		}
+		if e==nil && r2.StatusCode!=http.StatusOK { r2.Body.Close() }
 	}
 	name := strings.TrimSpace(u.Name)
 	if name == "" {
 		name = u.Login
 	}
-	return &SocialUser{ID: strconv.FormatInt(u.ID, 10), Name: name, Email: u.Email}, nil
+	return &SocialUser{ID: strconv.FormatInt(u.ID, 10), Name: name, Email: u.Email,EmailVerified:u.Email!=""}, nil
 }
 
 func FacebookAuthURL(cfg *config.Config, state, redirectURI string) string {
@@ -388,7 +394,8 @@ func FacebookExchange(ctx context.Context, cfg *config.Config, code, redirectURI
 	return p.AccessToken, nil
 }
 func FacebookUserInfo(ctx context.Context, accessToken string) (*SocialUser, error) {
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://graph.facebook.com/me?fields=id,name,email&access_token="+url.QueryEscape(accessToken), nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://graph.facebook.com/me?fields=id,name,first_name,last_name,email", nil)
+	req.Header.Set("Authorization","Bearer "+accessToken)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -401,11 +408,13 @@ func FacebookUserInfo(ctx context.Context, accessToken string) (*SocialUser, err
 		ID    string `json:"id"`
 		Name  string `json:"name"`
 		Email string `json:"email"`
+		FirstName string `json:"first_name"`
+		LastName string `json:"last_name"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
 		return nil, err
 	}
-	return &SocialUser{ID: u.ID, Name: u.Name, Email: u.Email}, nil
+	return &SocialUser{ID: u.ID, Name: u.Name, Email: u.Email,FirstName:u.FirstName,LastName:u.LastName}, nil
 }
 
 // ---- utilidades -------------------------------------------------------------------------------------------------

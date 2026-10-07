@@ -38,7 +38,7 @@ func (a *App) hCompraNuevoForm(w http.ResponseWriter, r *http.Request) {
 	codigo, _ := nextCode(db, "compras", "codigo_compra", "COM-")
 	proveedores, _ := opts(db, "SELECT codigo_proveedor, razon_social_nombres FROM proveedores ORDER BY razon_social_nombres")
 	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
-	R := map[string]any{"estado": "PENDIENTE"}
+	R := map[string]any{"estado": "PENDIENTE", "moneda_codigo": "USD"}
 	data := map[string]any{
 		"Active": "/compras", "Nav": nav("/compras"),
 		"Codigo": codigo, "Proveedores": proveedores, "Monedas": monedas,
@@ -152,11 +152,37 @@ func (a *App) hCompraEditSave(w http.ResponseWriter, r *http.Request) {
 	} else {
 		monedaVal = moneda
 	}
-	_, err := db.Exec(`UPDATE compras SET codigo_proveedor=?, fecha_compra=?, moneda_codigo=?, estado=?, observaciones=?
+	tx, err := db.Begin()
+	if err != nil {
+		redirectMsg(w,r,"/compras","No se pudo abrir la actualización","danger")
+		return
+	}
+	defer tx.Rollback()
+	var provider, currency string
+	if err := tx.QueryRow(`SELECT codigo_proveedor,COALESCE(moneda_codigo,'') FROM compras WHERE codigo_compra=? FOR UPDATE`, id).Scan(&provider,&currency); err != nil {
+		redirectMsg(w,r,"/compras","Compra no encontrada","danger")
+		return
+	}
+	var locked int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM compra_materias_detalle WHERE codigo_compra=?`, id).Scan(&locked); err != nil {
+		redirectMsg(w, r, "/compras/"+id+"/editar", "No se pudo verificar el detalle de compra", "danger")
+		return
+	}
+	if locked > 0 {
+		if provider != f.Get("codigo_proveedor") || currency != moneda {
+			redirectMsg(w,r,"/compras/"+id+"/editar","No cambies proveedor o moneda después de añadir hilos; registra una compra separada.","danger")
+			return
+		}
+	}
+	_, err = tx.Exec(`UPDATE compras SET codigo_proveedor=?, fecha_compra=?, moneda_codigo=?, estado=?, observaciones=?
 		WHERE codigo_compra=?`,
 		f.Get("codigo_proveedor"), f.Get("fecha_compra"), monedaVal, f.Get("estado"), f.Get("observaciones"), id)
 	if err != nil {
 		redirectMsg(w, r, "/compras/"+id+"/editar", "Error: "+err.Error(), "danger")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		redirectMsg(w,r,"/compras/"+id+"/editar","No se pudo confirmar la actualización","danger")
 		return
 	}
 	redirectMsg(w, r, "/compras/"+id, "Compra actualizada", "success")

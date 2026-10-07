@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"ascencio/backend/internal/providers"
-	"ascencio/backend/internal/session"
-	"ascencio/backend/internal/store"
 )
 
 var nonDigits = regexp.MustCompile(`\D`)
@@ -142,54 +140,17 @@ func (a *App) HandleGoogleCallback(c *Ctx) {
 	defer cancel()
 	access, err := providers.GoogleExchange(ctx, a.CFG, code, a.frontendURL("backend-pages/"+googleCallbackPath))
 	if err != nil {
+		log.Printf("[social-auth] provider=google stage=token_exchange error_type=%T", err)
 		a.redirect(c, a.frontendURL("es?social_error=1"))
 		return
 	}
 	user, err := providers.GoogleUserInfo(ctx, a.CFG, access)
-	if err != nil || strings.TrimSpace(user.Email) == "" {
+	if err != nil || user == nil || user.ID == "" {
+		log.Printf("[social-auth] provider=google stage=user_info error_type=%T", err)
 		a.redirect(c, a.frontendURL("es?social_error=1"))
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(user.Email))
-	name := strings.TrimSpace(user.Name)
-	if name == "" {
-		name = strings.Split(email, "@")[0]
-	}
-
-	customer, err := a.Store.FindCustomerByGoogleEmail(ctx, email)
-	if err != nil || customer == nil {
-		customer, err = a.Store.FindCustomerByEmail(ctx, email)
-		if err == nil && customer != nil {
-			if cerr := a.Store.SetCustomerGoogleEmail(ctx, customer.ID, email); cerr != nil {
-				log.Printf("[google] link: %v", cerr)
-			}
-		} else {
-			id, _, cerr := a.Store.CreateCustomer(ctx, store.Customer{
-				Name:          name,
-				Email:         email,
-				Country:       "PE",
-				GoogleEmail:   email,
-				PreferredLang: c.Locale,
-				InternalNotes: "Cuenta creada vía Google.",
-			})
-			if cerr != nil {
-				log.Printf("[google] create: %v", cerr)
-				a.redirect(c, a.frontendURL("es?social_error=1"))
-				return
-			}
-			customer = &store.Customer{ID: id, Name: name, Email: email, Status: "active", Country: "PE"}
-		}
-	}
-	if customer.Status != "active" {
-		a.redirect(c, a.frontendURL("es?social_error=1"))
-		return
-	}
-	if err := a.Store.TouchLogin(c.R.Context(), customer.ID, c.Locale); err != nil {
-		log.Printf("[google] touch: %v", err)
-	}
-	c.SES.SetCustomerID(customer.ID)
-	c.SES.SetFlash(&session.Flash{Type: "success", Message: "Sesión iniciada con Google. ¡Hola, " + customer.Name + "!"})
-	a.redirect(c, a.frontendURL("es"))
+	a.finishSocialLogin(c,"google",user.ID,user.Email,user.Name,user.FirstName,user.LastName,user.Verified)
 }
 
 func (a *App) socialStart(c *Ctx, provider string) {
@@ -264,31 +225,8 @@ func (a *App) socialCallback(c *Ctx, provider string) {
 	} else {
 		user, err = providers.FacebookUserInfo(ctx, access)
 	}
-	if err != nil || strings.TrimSpace(user.Email) == "" {
-		a.redirect(c, a.frontendURL("es?social_error=1"))
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(user.Email))
-	name := strings.TrimSpace(user.Name)
-	if name == "" {
-		name = strings.Split(email, "@")[0]
-	}
-	customer, _ := a.Store.FindCustomerByEmail(ctx, email)
-	if customer == nil {
-		id, _, e := a.Store.CreateCustomer(ctx, store.Customer{Name: name, Email: email, Country: "PE", PreferredLang: c.Locale, InternalNotes: "Cuenta creada vía " + provider + "."})
-		if e != nil {
-			a.redirect(c, a.frontendURL("es?social_error=1"))
-			return
-		}
-		customer = &store.Customer{ID: id, Name: name, Email: email, Status: "active", Country: "PE"}
-	}
-	if customer.Status != "active" {
-		a.redirect(c, a.frontendURL("es?social_error=1"))
-		return
-	}
-	_ = a.Store.TouchLogin(ctx, customer.ID, c.Locale)
-	c.SES.SetCustomerID(customer.ID)
-	a.redirect(c, a.frontendURL("es"))
+	if err != nil || user==nil || user.ID=="" { a.redirect(c,a.frontendURL("es?social_error=1"));return }
+	a.finishSocialLogin(c,provider,user.ID,user.Email,user.Name,user.FirstName,user.LastName,user.EmailVerified)
 }
 func (a *App) HandleGithubStart(c *Ctx)      { a.socialStart(c, "github") }
 func (a *App) HandleGithubCallback(c *Ctx)   { a.socialCallback(c, "github") }

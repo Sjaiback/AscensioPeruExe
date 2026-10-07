@@ -8,7 +8,7 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <style>
 body{background:#f4f6f9}
-.sidebar{height:100vh;overflow-y:auto;background:linear-gradient(180deg,#1a1d21 0%,#212529 100%)}
+.sidebar{background:linear-gradient(180deg,#1a1d21 0%,#212529 100%)}
 .sidebar .nav-link{color:#adb5bd;padding:.85rem 1.15rem;font-size:1.05rem;border-left:3px solid transparent;transition:all .15s}
 .sidebar .nav-link:hover,.sidebar .nav-link.active{color:#fff;background:rgba(255,255,255,.08);border-left-color:#0d6efd}
 .sidebar .nav-link i{width:24px;text-align:center;margin-right:.55rem;font-size:1.15rem}
@@ -16,24 +16,51 @@ body{background:#f4f6f9}
 .main-content{min-height:100vh}
 .card{border:none;box-shadow:0 1px 3px rgba(0,0,0,.08);border-radius:.5rem}
 .card-header{background:#fff;border-bottom:1px #eee;font-weight:600}
-.table th{font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;color:#6c757d}
+.table th{font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;color:#6c757d;white-space:nowrap}
 .badge{font-weight:500;font-size:.75rem}
-.page-header{border-bottom:1px solid #dee2e6;padding-bottom:.75rem;margin-bottom:1.25rem}
+.page-header{border-bottom:1px solid #dee2e6;padding-bottom:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;gap:.5rem}
 .detail-section .card-header{font-size:.9rem;background:#f8f9fa}
+@media (max-width:575.98px){
+  .nav-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .nav-tabs::-webkit-scrollbar{display:none}
+  .nav-tabs .nav-link{white-space:nowrap}
+  .header-btns{flex-wrap:wrap}
+}
+@media (min-width:992px){
+  .sidebar{height:100vh;position:sticky;top:0;overflow-y:auto}
+}
 </style>
 </head>
 <body>
+{{ $active := .Active }}
+<!-- Barra móvil (solo pantallas pequeñas) -->
+<nav class="navbar navbar-dark d-lg-none sticky-top" style="background:#1a1d21">
+  <div class="container-fluid px-3">
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <i class="bi bi-diagram-3-fill text-primary me-1"></i>
+      <strong>Sistema de Trazabilidad</strong>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Abrir menú">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+  </div>
+</nav>
+
 <div class="container-fluid p-0">
 <div class="row g-0">
-<nav class="col-md-3 col-lg-2 d-md-block sidebar p-0 position-sticky" style="top:0">
-  <div>
-  <a class="d-block text-white text-decoration-none px-3 py-3 sidebar-brand" href="/">
+<!-- Sidebar: offcanvas en móvil, fija en desktop (≥992px) -->
+<nav class="col-lg-2 sidebar offcanvas-lg offcanvas-start p-0" id="sidebarOffcanvas" tabindex="-1">
+  <div class="offcanvas-header d-lg-none" style="border-bottom:1px solid rgba(255,255,255,.1)">
+    <strong class="text-white"><i class="bi bi-diagram-3-fill text-primary me-1"></i> Trazabilidad</strong>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Cerrar"></button>
+  </div>
+  <div class="offcanvas-body p-0 d-flex flex-column">
+  <a class="d-none d-lg-block text-white text-decoration-none px-3 py-3 sidebar-brand" href="/">
     <i class="bi bi-diagram-3-fill text-primary"></i>
     <strong class="ms-1">Trazabilidad</strong>
     <small class="d-block text-secondary ms-4" style="font-size:.72rem">Panel Administrativo</small>
   </a>
   <ul class="nav flex-column mt-2 mb-4">
-  {{ $active := .Active }}
   {{ range $item := .Nav }}
     <li class="nav-item">
       <a class="nav-link {{ if eq $active $item.URL }}active{{ end }}" href="{{ $item.URL }}">
@@ -44,7 +71,7 @@ body{background:#f4f6f9}
   </ul>
   </div>
 </nav>
-<main class="col-md-9 ms-sm-auto col-lg-10 px-4 py-3 main-content">
+<main class="col-12 col-lg-10 px-3 px-lg-4 py-3 main-content">
 {{ with .flash }}
   <div class="alert alert-{{ .kind }} alert-dismissible fade show" role="alert">
     {{ .message }}

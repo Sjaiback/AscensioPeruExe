@@ -40,9 +40,9 @@ func (a *App) hDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pedidos, err := qAll(db, `SELECT p.codigo_pedido, p.fecha_hora_recepcion, p.estado,
-		c.razon_social AS cliente,
+		c.nombre_cliente AS cliente,
 		(SELECT COUNT(*) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS items
-		FROM pedidos p JOIN clientes c ON c.codigo_cliente=p.codigo_cliente
+		FROM pedidos p JOIN vw_clientes_identidad c ON c.codigo_cliente=p.codigo_cliente
 		ORDER BY p.fecha_hora_recepcion DESC LIMIT 6`)
 	if err != nil {
 		pedidos = []map[string]any{}

@@ -1,123 +1,61 @@
 {{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-people"></i> {{ if eq .Mode "editar" }}Editar cliente {{ .C.codigo_cliente }}{{ else }}Agregar cliente{{ end }}</h4>
-  <a class="btn btn-outline-secondary" href="/clientes"><i class="bi bi-arrow-left"></i> Volver</a>
-</div>
-
-<form method="post" class="row g-3">
-  <div class="col-12">
-    <div class="card">
-      <div class="card-header">Datos generales</div>
-      <div class="card-body">
-        <div class="row g-3">
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Código</label>
-            <input type="text" name="codigo_cliente" value="{{ if eq .Mode "editar" }}{{ .C.codigo_cliente }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
-          </div>
-          <div class="col-md-5">
-            <label class="form-label">Razón Social *</label>
-            <input type="text" name="razon_social" value="{{ if eq .Mode "editar" }}{{ .C.razon_social }}{{ end }}" class="form-control" required>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Nombre Comercial</label>
-            <input type="text" name="nombre_comercial" value="{{ if eq .Mode "editar" }}{{ .C.nombre_comercial }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">RUC / Tax ID</label>
-            <input type="text" name="ruc_tax_id" value="{{ if eq .Mode "editar" }}{{ .C.ruc_tax_id }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Tipo de Cliente</label>
-            <select name="tipo_cliente" class="form-select">
-              <option value="">-- Seleccionar --</option>
-              {{ $tv := strval .C.tipo_cliente }}
-              <option value="DISTRIBUIDOR" {{ if eq $tv "DISTRIBUIDOR" }}selected{{ end }}>Distribuidor</option>
-              <option value="BOUTIQUE" {{ if eq $tv "BOUTIQUE" }}selected{{ end }}>Boutique</option>
-              <option value="BROKER" {{ if eq $tv "BROKER" }}selected{{ end }}>Broker</option>
-              <option value="EMPRESA" {{ if eq $tv "EMPRESA" }}selected{{ end }}>Empresa</option>
-              <option value="CONSUMIDOR" {{ if eq $tv "CONSUMIDOR" }}selected{{ end }}>Consumidor</option>
-              <option value="OTRO" {{ if eq $tv "OTRO" }}selected{{ end }}>Otro</option>
-            </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Estado</label>
-            <select name="estado" class="form-select">
-              {{ $es := strval .C.estado }}
-              <option value="ACTIVO" {{ if eq $es "ACTIVO" }}selected{{ end }}>Activo</option>
-              <option value="INACTIVO" {{ if eq $es "INACTIVO" }}selected{{ end }}>Inactivo</option>
-              <option value="PROSPECTO" {{ if eq $es "PROSPECTO" }}selected{{ end }}>Prospecto</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Fecha de Registro</label>
-            <input type="date" name="fecha_registro" value="{{ if eq .Mode "editar" }}{{ datef .C.fecha_registro }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Mercado / País Destino</label>
-            <select name="mercado_pais_destino" class="form-select">
-              <option value="">-- Seleccionar --</option>
-              {{ $pd := strval .C.mercado_pais_destino }}
-              {{ range .Paises }}
-                <option value="{{ .Value }}" {{ if eq .Value $pd }}selected{{ end }}>{{ .Label }}</option>
-              {{ end }}
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Moneda Habitual</label>
-            <select name="moneda_habitual" class="form-select">
-              <option value="">-- Seleccionar --</option>
-              {{ $mh := strval .C.moneda_habitual }}
-              {{ range .Monedas }}
-                <option value="{{ .Value }}" {{ if eq .Value $mh }}selected{{ end }}>{{ .Label }}</option>
-              {{ end }}
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Canal de Venta</label>
-            <select name="canal_venta" class="form-select">
-              <option value="">-- Seleccionar --</option>
-              {{ $cv := strval .C.canal_venta }}
-              <option value="DIRECTO" {{ if eq $cv "DIRECTO" }}selected{{ end }}>Directo</option>
-              <option value="BROKER" {{ if eq $cv "BROKER" }}selected{{ end }}>Broker</option>
-              <option value="FERIA" {{ if eq $cv "FERIA" }}selected{{ end }}>Feria</option>
-              <option value="DIGITAL" {{ if eq $cv "DIGITAL" }}selected{{ end }}>Digital</option>
-              <option value="OTRO" {{ if eq $cv "OTRO" }}selected{{ end }}>Otro</option>
-            </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Responsable Comercial Interno</label>
-            <select name="responsable_comercial_interno" class="form-select">
-              <option value="">-- Seleccionar --</option>
-              {{ $rc := strval .C.responsable_comercial_interno }}
-              {{ range .Trabajadores }}
-                <option value="{{ .Value }}" {{ if eq .Value $rc }}selected{{ end }}>{{ .Label }}</option>
-              {{ end }}
-            </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Condición de Pago</label>
-            <input type="text" name="condicion_pago" value="{{ if eq .Mode "editar" }}{{ .C.condicion_pago }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Incoterm Habitual</label>
-            <input type="text" name="incoterm_habitual" value="{{ if eq .Mode "editar" }}{{ .C.incoterm_habitual }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-12">
-            <label class="form-label">Requisitos Particulares</label>
-            <textarea name="requisitos_particulares" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ .C.requisitos_particulares }}{{ end }}</textarea>
-          </div>
-          <div class="col-md-12">
-            <label class="form-label">Observaciones</label>
-            <textarea name="observaciones" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ .C.observaciones }}{{ end }}</textarea>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 d-flex gap-2">
-    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Guardar cliente</button>
-    <a class="btn btn-outline-secondary" href="/clientes">Cancelar</a>
-  </div>
+<h4 class="mb-0">{{ if eq .Mode "editar" }}Editar cliente {{ .C.codigo_cliente }}{{ else }}Nuevo cliente{{ end }}</h4>
+<a class="btn btn-outline-secondary" href="/clientes">Volver</a></div>
+{{ if .Error }}<div class="alert alert-danger" role="alert">{{ .Error }}</div>{{ end }}
+<form method="post" id="client-profile-form" class="row g-3">
+<div class="col-12"><div class="card"><div class="card-header">Perfil de cliente</div><div class="card-body row g-3">
+<div class="col-md-4"><label class="form-label">Código automático</label><input class="form-control" value="{{ .C.codigo_cliente }}" readonly></div>
+<div class="col-md-8"><label for="perfil_cliente" class="form-label">Perfil *</label>
+<select id="perfil_cliente" name="perfil_cliente" class="form-select" required {{ if eq .Mode "editar" }}disabled{{ end }}>
+<option value="B2C" {{ if eq (strval .C.perfil_cliente) "B2C" }}selected{{ end }}>Particular · B2C</option>
+<option value="B2B" {{ if eq (strval .C.perfil_cliente) "B2B" }}selected{{ end }}>Empresa · B2B</option></select>
+{{ if eq .Mode "editar" }}<input type="hidden" name="perfil_cliente" value="{{ .C.perfil_cliente }}"><small class="text-muted">El perfil se conserva para proteger la identidad y el historial.</small>{{ else }}<small class="text-muted">El perfil no depende del canal: particulares y empresas pueden comprar por la web.</small>{{ end }}</div>
+</div></div></div>
+<div class="col-12"><fieldset id="b2c-fields" {{ if ne (strval .C.perfil_cliente) "B2C" }}hidden disabled{{ end }}><div class="card">
+<div class="card-header">Datos personales · Particular</div><div class="card-body row g-3">
+<div class="col-md-6"><label for="nombres" class="form-label">Nombres *</label><input id="nombres" name="nombres" type="text" value="{{ strval .C.nombres }}" class="form-control" required maxlength="200"></div><div class="col-md-6"><label for="apellidos" class="form-label">Apellidos *</label><input id="apellidos" name="apellidos" type="text" value="{{ strval .C.apellidos }}" class="form-control" required maxlength="200"></div>
+<div class="col-md-6"><label for="tipo_documento" class="form-label">Documento (opcional)</label><select id="tipo_documento" name="tipo_documento" class="form-select">{{ $v := strval .C.tipo_documento }}<option value="" {{ if eq $v "" }}selected{{ end }}>Sin documento</option><option value="DNI" {{ if eq $v "DNI" }}selected{{ end }}>DNI</option><option value="CE" {{ if eq $v "CE" }}selected{{ end }}>Carné de extranjería</option><option value="PASAPORTE" {{ if eq $v "PASAPORTE" }}selected{{ end }}>Pasaporte</option><option value="OTRO" {{ if eq $v "OTRO" }}selected{{ end }}>Otro</option></select></div>
+<div class="col-md-6"><label for="documento_numero" class="form-label">Número de documento</label><input id="documento_numero" name="documento_numero" type="text" value="{{ strval .C.documento_numero }}" class="form-control" maxlength="200"></div>
+<div class="col-12 text-muted small">No se solicita razón social, RUC ni condiciones de exportación. Los nombres históricos se conservan completos; revisa los apellidos al editar.</div>
+</div></div></fieldset></div>
+<div class="col-12"><fieldset id="b2b-fields" {{ if ne (strval .C.perfil_cliente) "B2B" }}hidden disabled{{ end }}><div class="card">
+<div class="card-header">Identidad empresarial · Empresa</div><div class="card-body row g-3">
+<div class="col-md-6"><label for="razon_social" class="form-label">Razón social *</label><input id="razon_social" name="razon_social" type="text" value="{{ strval .C.razon_social }}" class="form-control" required maxlength="200"></div><div class="col-md-6"><label for="nombre_comercial" class="form-label">Nombre comercial</label><input id="nombre_comercial" name="nombre_comercial" type="text" value="{{ strval .C.nombre_comercial }}" class="form-control" maxlength="200"></div>
+<div class="col-md-6"><label for="ruc_tax_id" class="form-label">RUC / Tax ID *</label><input id="ruc_tax_id" name="ruc_tax_id" type="text" value="{{ strval .C.ruc_tax_id }}" class="form-control" required maxlength="200"></div>
+<div class="col-md-6"><label for="tipo_cliente" class="form-label">Clasificación comercial</label><select id="tipo_cliente" name="tipo_cliente" class="form-select">{{ $v := strval .C.tipo_cliente }}<option value="EMPRESA" {{ if eq $v "EMPRESA" }}selected{{ end }}>Empresa</option><option value="DISTRIBUIDOR" {{ if eq $v "DISTRIBUIDOR" }}selected{{ end }}>Distribuidor</option><option value="BOUTIQUE" {{ if eq $v "BOUTIQUE" }}selected{{ end }}>Boutique</option><option value="BROKER" {{ if eq $v "BROKER" }}selected{{ end }}>Broker</option><option value="OTRO" {{ if eq $v "OTRO" }}selected{{ end }}>Otro</option></select></div>
+<div class="col-md-6"><label for="contacto_nombre" class="form-label">Nombre del contacto comercial *</label><input id="contacto_nombre" name="contacto_nombre" type="text" value="{{ strval .C.contacto_nombre }}" class="form-control" required maxlength="200"></div>
+<div class="col-md-6"><label for="condicion_pago" class="form-label">Condición de pago (opcional)</label><input id="condicion_pago" name="condicion_pago" type="text" value="{{ strval .C.condicion_pago }}" class="form-control" maxlength="200"></div><div class="col-md-6"><label for="incoterm_habitual" class="form-label">Incoterm (opcional)</label><input id="incoterm_habitual" name="incoterm_habitual" type="text" value="{{ strval .C.incoterm_habitual }}" class="form-control" maxlength="200"></div>
+<div class="col-12"><label class="form-label">Requisitos particulares</label><textarea name="requisitos_particulares" class="form-control" rows="2">{{ strval .C.requisitos_particulares }}</textarea></div>
+</div></div></fieldset></div>
+<div class="col-12"><div class="card"><div class="card-header">Contacto principal y dirección</div><div class="card-body row g-3">
+<div class="col-md-6"><label for="correo" class="form-label">Correo electrónico *</label><input id="correo" name="correo" type="email" value="{{ strval .C.correo }}" class="form-control" required maxlength="254"></div><div class="col-md-6"><label for="telefono" class="form-label">Teléfono (opcional)</label><input id="telefono" name="telefono" type="tel" value="{{ strval .C.telefono }}" class="form-control" maxlength="200"></div>
+<div class="col-md-6"><label for="mercado_pais_destino" class="form-label">País (obligatorio para empresas)</label><select id="mercado_pais_destino" name="mercado_pais_destino" class="form-select"><option value="">Seleccionar</option>{{ $pd := strval .C.mercado_pais_destino }}{{ range .Paises }}<option value="{{ .Value }}" {{ if eq .Value $pd }}selected{{ end }}>{{ .Label }}</option>{{ end }}</select></div>
+<div class="col-md-6"><label for="ciudad" class="form-label">Ciudad (opcional)</label><input id="ciudad" name="ciudad" type="text" value="{{ strval .C.ciudad }}" class="form-control" maxlength="200"></div><div class="col-md-6"><label for="direccion" class="form-label">Dirección principal (opcional)</label><input id="direccion" name="direccion" type="text" value="{{ strval .C.direccion }}" class="form-control" maxlength="200"></div>
+<div class="col-12 text-muted small">Las direcciones de entrega/facturación y los contactos secundarios ya registrados se conservan. Dejar la dirección vacía no elimina una dirección existente.</div>
+</div></div></div>
+<div class="col-12"><div class="card"><div class="card-header">Gestión interna</div><div class="card-body row g-3">
+<div class="col-md-6"><label for="estado" class="form-label">Estado</label><select id="estado" name="estado" class="form-select">{{ $v := strval .C.estado }}<option value="ACTIVO" {{ if eq $v "ACTIVO" }}selected{{ end }}>Activo</option><option value="INACTIVO" {{ if eq $v "INACTIVO" }}selected{{ end }}>Inactivo</option><option value="PROSPECTO" {{ if eq $v "PROSPECTO" }}selected{{ end }}>Prospecto</option></select></div>
+<div class="col-md-6"><label for="canal_venta" class="form-label">Canal de venta</label><select id="canal_venta" name="canal_venta" class="form-select">{{ $v := strval .C.canal_venta }}<option value="" {{ if eq $v "" }}selected{{ end }}>Sin especificar</option><option value="DIGITAL" {{ if eq $v "DIGITAL" }}selected{{ end }}>Web / digital</option><option value="DIRECTO" {{ if eq $v "DIRECTO" }}selected{{ end }}>Directo</option><option value="FERIA" {{ if eq $v "FERIA" }}selected{{ end }}>Feria</option><option value="BROKER" {{ if eq $v "BROKER" }}selected{{ end }}>Broker</option><option value="OTRO" {{ if eq $v "OTRO" }}selected{{ end }}>Otro</option></select></div>
+<div class="col-md-6"><label class="form-label">Moneda habitual (opcional)</label><select name="moneda_habitual" class="form-select"><option value="">Seleccionar</option>{{ $mh := strval .C.moneda_habitual }}{{ range .Monedas }}<option value="{{ .Value }}" {{ if eq .Value $mh }}selected{{ end }}>{{ .Label }}</option>{{ end }}</select></div>
+<div class="col-md-6"><label class="form-label">Responsable interno (opcional)</label><select name="responsable_comercial_interno" class="form-select"><option value="">Seleccionar</option>{{ $rc := strval .C.responsable_comercial_interno }}{{ range .Trabajadores }}<option value="{{ .Value }}" {{ if eq .Value $rc }}selected{{ end }}>{{ .Label }}</option>{{ end }}</select></div>
+<div class="col-md-6"><label class="form-label">Fecha de registro</label><input type="date" name="fecha_registro" class="form-control" value="{{ datef .C.fecha_registro }}"></div>
+<div class="col-12"><label class="form-label">Observaciones</label><textarea name="observaciones" class="form-control" rows="2">{{ strval .C.observaciones }}</textarea></div>
+</div></div></div>
+<div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Guardar cliente</button><a class="btn btn-outline-secondary" href="/clientes">Cancelar</a></div>
 </form>
+<script>
+(function(){
+ const selector=document.getElementById('perfil_cliente');
+ function syncProfile(){
+  const company=selector.value==='B2B';
+  const personalFields=document.getElementById('b2c-fields');
+  const companyFields=document.getElementById('b2b-fields');
+  personalFields.hidden=company;personalFields.disabled=company;
+  companyFields.hidden=!company;companyFields.disabled=!company;
+  document.getElementById('mercado_pais_destino').required=company;
+ }
+ selector.addEventListener('change',syncProfile);syncProfile();
+})();
+</script>
 {{ end }}

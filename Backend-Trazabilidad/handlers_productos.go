@@ -40,7 +40,7 @@ func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
 	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
 	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
-	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas ORDER BY codigo_materia")
+	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas WHERE codigo_materia IN ('ALPACA','BABY_ALPACA','MEZCLA','OTRO') ORDER BY codigo_materia")
 
 	data := map[string]any{
 		"Active": "/productos", "Nav": nav("/productos"),
@@ -165,9 +165,9 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		FROM proveedor_productos pp
 		LEFT JOIN proveedores pr ON pr.codigo_proveedor=pp.codigo_proveedor
 		WHERE pp.codigo_producto=?`, id)
-	clientesInteres, _ := qAll(db, `SELECT ci.codigo_cliente, cl.razon_social
+	clientesInteres, _ := qAll(db, `SELECT ci.codigo_cliente, cl.nombre_cliente AS razon_social
 		FROM cliente_productos_interes ci
-		LEFT JOIN clientes cl ON cl.codigo_cliente=ci.codigo_cliente
+		LEFT JOIN vw_clientes_identidad cl ON cl.codigo_cliente=ci.codigo_cliente
 		WHERE ci.codigo_producto=?`, id)
 
 	publicado := false
@@ -202,7 +202,7 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
 	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
 	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
-	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas ORDER BY codigo_materia")
+	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas WHERE codigo_materia IN ('ALPACA','BABY_ALPACA','MEZCLA','OTRO') ORDER BY codigo_materia")
 
 	comp := map[string]string{}
 	if cc, e := qAll(db, "SELECT codigo_materia, porcentaje, es_principal FROM producto_composicion WHERE codigo_producto=?", id); e == nil {

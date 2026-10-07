@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -79,7 +80,7 @@ func setFlash(w http.ResponseWriter, msg, kind string) {
 	if kind == "" {
 		kind = "success"
 	}
-	http.SetCookie(w, &http.Cookie{Name: "flash_msg", Value: msg, Path: "/", MaxAge: 6, HttpOnly: true})
+	http.SetCookie(w, &http.Cookie{Name: "flash_msg", Value: url.QueryEscape(msg), Path: "/", MaxAge: 6, HttpOnly: true})
 	http.SetCookie(w, &http.Cookie{Name: "flash_kind", Value: kind, Path: "/", MaxAge: 6, HttpOnly: true})
 }
 
@@ -96,7 +97,9 @@ func takeFlash(r *http.Request, w http.ResponseWriter) (string, string) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: "flash_msg", Value: "", Path: "/", MaxAge: -1})
 	http.SetCookie(w, &http.Cookie{Name: "flash_kind", Value: "", Path: "/", MaxAge: -1})
-	return msg.Value, k
+	message, err := url.QueryUnescape(msg.Value)
+	if err != nil { message = msg.Value }
+	return message, k
 }
 
 // redirect con mensaje flash.
@@ -164,6 +167,9 @@ func statusBadge(v any) string {
 
 // migrate crea tablas nuevas si no existen (no rompe BDD existente).
 func (a *App) migrate() error {
+	if err := a.migrateClientProfiles(); err != nil {
+		return err
+	}
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS reportes_incidentes (
 			id_incidente INTEGER PRIMARY KEY,
@@ -193,14 +199,6 @@ func (a *App) migrate() error {
 		}
 	}
 
-	// Catálogos mínimos para que el formulario de roles funcione siempre.
-	if _, err := a.db.Exec(`INSERT INTO responsabilidades(descripcion)
-		SELECT ? WHERE NOT EXISTS (SELECT 1 FROM responsabilidades)`, "Responsabilidad genérica"); err != nil {
-		return err
-	}
-	if _, err := a.db.Exec(`INSERT INTO tipos_documento_operativo(codigo_tipo_documento, nombre)
-		SELECT 'OTRO', 'Otro' WHERE NOT EXISTS (SELECT 1 FROM tipos_documento_operativo)`); err != nil {
-		return err
-	}
-	return nil
+	// Explicitly authorized initial catalogs and supplier yarns, applied once.
+	return a.migrateYarnInventory()
 }

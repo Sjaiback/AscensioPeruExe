@@ -30,6 +30,8 @@ func (a *App) HandleAPIRegister(c *Ctx) {
 		return
 	}
 	var input struct {
+		FirstName      string `json:"firstName"`
+		LastName       string `json:"lastName"`
 		Name           string `json:"name"`
 		Email          string `json:"email"`
 		Country        string `json:"country"`
@@ -56,6 +58,8 @@ func (a *App) HandleAPIRegister(c *Ctx) {
 	document := strings.ToUpper(strings.TrimSpace(input.DocumentNumber))
 
 	var errors []string
+	profile := store.Customer{FirstName:input.FirstName,LastName:input.LastName,DocumentType:input.DocumentType,DocumentNumber:document,Country:country,Phone:input.Phone}
+	if err:=validateB2CProfile(&profile);err!=nil { errors=append(errors,err.Error()) } else { name=profile.Name }
 	if utf8Len(name) < 3 || utf8Len(name) > 180 {
 		errors = append(errors, "Ingresa tu nombre completo.")
 	}
@@ -88,6 +92,9 @@ func (a *App) HandleAPIRegister(c *Ctx) {
 		phone = ""
 	}
 	id, status, err := a.Store.CreateCustomer(c.R.Context(), store.Customer{
+		FirstName:      profile.FirstName,
+		LastName:       profile.LastName,
+		DocumentType:   profile.DocumentType,
 		Name:           name,
 		Email:          email,
 		Country:        country,
@@ -133,6 +140,7 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 		a.writeAPI(c.W, http.StatusForbidden, map[string]string{"error": exportOnlyText(c.Locale)})
 		return
 	}
+	if c.Customer!=nil && !c.Customer.ProfileComplete() { a.writeAPI(c.W,422,map[string]string{"error":"Completa tus datos personales antes de comprar."});return }
 	var input struct {
 		BuyerName      string `json:"buyerName"`
 		BuyerEmail     string `json:"buyerEmail"`

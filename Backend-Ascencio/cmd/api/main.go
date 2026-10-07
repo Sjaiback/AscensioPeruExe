@@ -60,6 +60,13 @@ func main() {
 	if err := stSvc.Migrate(ctx); err != nil {
 		log.Fatalf("migrate: %v", err)
 	}
+	if crmDSN := os.Getenv("CRM_DATABASE_URL"); crmDSN != "" {
+		crm,err:=pgxpool.New(ctx,crmDSN)
+		if err!=nil { log.Fatal("CRM: configuración inválida") }
+		defer crm.Close()
+		stSvc.CRM=crm
+		go stSvc.RunCRMSync(ctx)
+	}
 
 	app := &handlers.App{
 		CFG:    cfg,
@@ -128,6 +135,13 @@ func registerRoutes(mux *http.ServeMux, app *handlers.App, cfg *config.Config) {
 	mux.HandleFunc("POST /api/v1/cart", wrap(app.HandleAPICart))
 	mux.HandleFunc("OPTIONS /api/v1/cart", wrap(app.HandleAPICart))
 	mux.HandleFunc("POST /api/v1/auth/register", wrap(app.HandleAPIRegister))
+	mux.HandleFunc("POST /api/v1/auth/profile", wrap(app.HandleAPICompleteProfile))
+	for _,method:=range []string{"POST","OPTIONS"} {
+		mux.HandleFunc(method+" /api/v1/auth/social-email",wrap(app.HandleAPISocialEmail))
+		mux.HandleFunc(method+" /api/v1/auth/social-confirm",wrap(app.HandleAPISocialConfirm))
+		mux.HandleFunc(method+" /api/v1/auth/social-cancel",wrap(app.HandleAPISocialCancel))
+	}
+	mux.HandleFunc("OPTIONS /api/v1/auth/profile", wrap(app.HandleAPICompleteProfile))
 	mux.HandleFunc("OPTIONS /api/v1/auth/register", wrap(app.HandleAPIRegister))
 	mux.HandleFunc("POST /api/v1/checkout", wrap(app.HandleAPICheckout))
 	mux.HandleFunc("OPTIONS /api/v1/checkout", wrap(app.HandleAPICheckout))
@@ -174,6 +188,7 @@ func logRequests(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/assets") || strings.HasPrefix(r.URL.Path, "/css") || strings.HasPrefix(r.URL.Path, "/js") {
 			return
 		}
-		log.Printf("%s %s %s", r.Method, r.URL.RequestURI(), time.Since(start).Round(time.Millisecond))
+		// OAuth callback queries contain single-use credentials: never log them.
+		log.Printf("%s %s %s", r.Method, r.URL.EscapedPath(), time.Since(start).Round(time.Millisecond))
 	})
 }

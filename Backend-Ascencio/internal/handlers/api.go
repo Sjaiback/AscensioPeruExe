@@ -136,6 +136,11 @@ func (a *App) handleAPIProduct(c *Ctx, slug string) {
 }
 
 type apiCustomer struct {
+	FirstName string `json:"firstName"`
+	LastName string `json:"lastName"`
+	DocumentType string `json:"documentType"`
+	Address string `json:"address"`
+	ProfileComplete bool `json:"profileComplete"`
 	ID             int64  `json:"id"`
 	Name           string `json:"name"`
 	Email          string `json:"email"`
@@ -147,7 +152,7 @@ type apiCustomer struct {
 }
 
 func apiCustomerFrom(customer *store.Customer) apiCustomer {
-	return apiCustomer{ID: customer.ID, Name: customer.Name, Email: customer.Email, Phone: customer.Phone, DocumentNumber: customer.DocumentNumber, Country: customer.Country, City: customer.City, CatalogAccess: customer.CatalogAccess}
+	return apiCustomer{ID: customer.ID, Name: customer.Name, Email: customer.Email, Phone: customer.Phone, DocumentNumber: customer.DocumentNumber, Country: customer.Country, City: customer.City, CatalogAccess: customer.CatalogAccess,FirstName:customer.FirstName,LastName:customer.LastName,DocumentType:customer.DocumentType,Address:customer.Address,ProfileComplete:customer.ProfileComplete()}
 }
 
 func (a *App) handleAPISession(c *Ctx) {
@@ -157,6 +162,7 @@ func (a *App) handleAPISession(c *Ctx) {
 		return
 	}
 	result := map[string]any{"authenticated": c.Customer != nil, "csrf": c.SES.CSRF(), "cartCount": a.cartCount(c), "cart": c.SES.Cart(), "providers": map[string]bool{"google": a.CFG.GoogleEnabled(), "github": a.CFG.GithubEnabled(), "facebook": a.CFG.FacebookEnabled()}}
+	if p:=pendingSocial(c);p!=nil { result["socialVerification"]=map[string]string{"provider":p.Provider,"email":p.Email} }
 	if c.Customer != nil {
 		result["customer"] = apiCustomerFrom(c.Customer)
 		if orders, err := a.Store.OrdersByEmail(c.R.Context(), c.Customer.Email); err == nil {
