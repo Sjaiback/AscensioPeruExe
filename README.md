@@ -1,5 +1,17 @@
 # Ascencio Perú — Proyecto completo (monorepo)
 
+## Desarrollo local (Windows)
+
+Desde PowerShell en esta carpeta ejecuta `./scripts/start-local.ps1`.
+Para recompilar los servidores y recargar cambios: `./scripts/start-local.ps1 -Restart`.
+Necesita PostgreSQL activo, Go, Node.js, las dependencias del frontend instaladas y los archivos privados `.env` configurados.
+Abre la web en `http://localhost:3000/es` y el ERP en `http://localhost:5000`.
+Los archivos temporales de Go son servidores locales; no se instala una aplicación de escritorio.
+Los registros están en `.local-runtime/`. No contiene información que deba publicarse.
+
+La guía del flujo integrado, pruebas y pendientes está en [docs/ENTREGA-20261007.md](docs/ENTREGA-20261007.md).
+El ERP es de uso local: no debe exponerse públicamente sin autenticación, permisos y HTTPS.
+
 Todo el sistema en una sola carpeta lista para subir a un VPS con Docker:
 
 - **CRM / Trazabilidad** (`Backend-Trazabilidad/`) — app Go (server-render), puerto **5000**, base `CRM_Ascencio`. Maneja productos, fichas técnicas, pedidos, lotes, etc. Desde aquí se **publican prendas** en la tienda.

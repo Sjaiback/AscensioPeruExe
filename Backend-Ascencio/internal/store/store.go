@@ -81,7 +81,7 @@ type Order struct {
 
 type Store struct {
 	Pool *pgxpool.Pool
-	CRM *pgxpool.Pool
+	CRM  *pgxpool.Pool
 }
 
 var ErrNotFound = errors.New("cliente no encontrado")
@@ -91,6 +91,8 @@ func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
 // Migrate applies idempotent schema upgrades at startup.
 func (s *Store) Migrate(ctx context.Context) error {
 	stmts := []string{
+		`DO $$ BEGIN IF to_regclass('order_items') IS NOT NULL THEN ALTER TABLE order_items ADD COLUMN IF NOT EXISTS selected_color TEXT NOT NULL DEFAULT '',ADD COLUMN IF NOT EXISTS selected_size TEXT NOT NULL DEFAULT ''; END IF; END $$`,
+		`DO $$ BEGIN IF to_regclass('orders') IS NOT NULL THEN ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_key TEXT; CREATE UNIQUE INDEX IF NOT EXISTS orders_checkout_key_unique ON orders(checkout_key) WHERE checkout_key IS NOT NULL; END IF; END $$`,
 		`CREATE TABLE IF NOT EXISTS customer_social_identities(provider TEXT NOT NULL CHECK(provider IN ('google','github','facebook')),subject TEXT NOT NULL,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(provider,subject),UNIQUE(customer_id,provider))`,
 		`ALTER TABLE customers ADD COLUMN IF NOT EXISTS first_name TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS last_name TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS document_type TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT ''`,
 		`CREATE TABLE IF NOT EXISTS crm_customer_outbox(customer_id BIGINT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, version BIGINT NOT NULL DEFAULT 1, attempts INTEGER NOT NULL DEFAULT 0, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
@@ -296,7 +298,9 @@ func (s *Store) queryCustomer(ctx context.Context, sql string, args ...any) (*Cu
 	if err != nil {
 		return nil, err
 	}
-	if err := s.Pool.QueryRow(ctx, `SELECT first_name,last_name,document_type,address FROM customers WHERE id=$1`,c.ID).Scan(&c.FirstName,&c.LastName,&c.DocumentType,&c.Address); err != nil { return nil,err }
+	if err := s.Pool.QueryRow(ctx, `SELECT first_name,last_name,document_type,address FROM customers WHERE id=$1`, c.ID).Scan(&c.FirstName, &c.LastName, &c.DocumentType, &c.Address); err != nil {
+		return nil, err
+	}
 	return &c, nil
 }
 
@@ -309,25 +313,36 @@ func (s *Store) TouchLogin(ctx context.Context, id int64, locale string) error {
 // catalog_access as "pending" so the admin must approve access before the
 // authenticated catalog becomes visible (mirrors PHP client-register).
 func (s *Store) CreateCustomer(ctx context.Context, c Customer) (int64, string, error) {
-	tx,err:=s.Pool.Begin(ctx)
-	if err!=nil { return 0,"",err };defer tx.Rollback(ctx)
-	c.Email=strings.ToLower(strings.TrimSpace(c.Email))
-	if _,err=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtext($1))`,c.Email);err!=nil { return 0,"",err }
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, "", err
+	}
+	defer tx.Rollback(ctx)
+	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, c.Email); err != nil {
+		return 0, "", err
+	}
 	var exists bool
-	if err=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM customers WHERE lower(email)=$1)`,c.Email).Scan(&exists);err!=nil { return 0,"",err }
-	if exists { return 0,"exists",fmt.Errorf("El correo ya está registrado") }
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM customers WHERE lower(email)=$1)`, c.Email).Scan(&exists); err != nil {
+		return 0, "", err
+	}
+	if exists {
+		return 0, "exists", fmt.Errorf("El correo ya está registrado")
+	}
 	var id int64
 	err = tx.QueryRow(ctx, `INSERT INTO customers
   (name,email,phone,document_number,country,city,status,catalog_access,password_hash,preferred_language,internal_notes,google_email,first_name,last_name,document_type,address)
   VALUES ($1,$2,$3,$4,$5,$6,'active','pending',$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
-		c.Name, c.Email, c.Phone, c.DocumentNumber, c.Country, c.City, c.PasswordHash, c.PreferredLang, c.InternalNotes, nilIfEmpty(c.GoogleEmail),c.FirstName,c.LastName,c.DocumentType,c.Address).Scan(&id)
+		c.Name, c.Email, c.Phone, c.DocumentNumber, c.Country, c.City, c.PasswordHash, c.PreferredLang, c.InternalNotes, nilIfEmpty(c.GoogleEmail), c.FirstName, c.LastName, c.DocumentType, c.Address).Scan(&id)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return 0, "exists", err
 		}
 		return 0, "", err
 	}
-	if err=tx.Commit(ctx);err!=nil { return 0,"",err }
+	if err = tx.Commit(ctx); err != nil {
+		return 0, "", err
+	}
 	return id, "created", nil
 }
 
@@ -449,6 +464,25 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if len(b.CheckoutKey) > 80 {
+		return nil, errors.New("Solicitud de compra inválida.")
+	}
+	if b.CheckoutKey != "" {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, b.CheckoutKey); err != nil {
+			return nil, err
+		}
+		var existing Order
+		err := tx.QueryRow(ctx, `SELECT id,order_code,amount,buyer_email FROM orders WHERE checkout_key=$1`, b.CheckoutKey).Scan(&existing.ID, &existing.OrderCode, &existing.Amount, &existing.BuyerEmail)
+		if err == nil {
+			if !strings.EqualFold(existing.BuyerEmail, b.BuyerEmail) {
+				return nil, errors.New("Solicitud de compra inválida.")
+			}
+			return &existing, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
 
 	slugs := make([]string, 0, len(cart))
 	for slug := range cart {
@@ -529,9 +563,33 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 	}
 
 	for _, it := range items {
-		if _, err := tx.Exec(ctx, `INSERT INTO order_items (order_id,product_slug,product_name,unit_price,quantity,subtotal) VALUES ($1,$2,$3,$4,$5,$6)`,
-			orderID, it.Slug, it.Name, it.Price, it.Quantity, it.Subtotal); err != nil {
-			return nil, errors.New("No pudimos registrar el pedido. Inténtalo nuevamente.")
+		choices := b.Selections[it.Slug]
+		if len(choices) == 0 {
+			choices = []ItemSelection{{Quantity: it.Quantity}}
+		}
+		var totalQuantity int
+		for _, choice := range choices {
+			if choice.Quantity < 1 || len(choice.Color) > 120 || len(choice.Size) > 120 {
+				return nil, errors.New("Selección de prenda inválida.")
+			}
+			totalQuantity += choice.Quantity
+			if _, err := tx.Exec(ctx, `INSERT INTO order_items(order_id,product_slug,product_name,unit_price,quantity,subtotal,selected_color,selected_size) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, orderID, it.Slug, it.Name, it.Price, choice.Quantity, round2(it.Price*float64(choice.Quantity)), choice.Color, choice.Size); err != nil {
+				return nil, errors.New("No pudimos registrar el detalle del pedido.")
+			}
+		}
+		if totalQuantity != it.Quantity {
+			return nil, errors.New("Las cantidades seleccionadas no coinciden.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE products SET stock=stock-$1 WHERE slug=$2`, it.Quantity, it.Slug); err != nil {
+			return nil, errors.New("No pudimos reservar el inventario.")
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE orders SET inventory_committed_at=now() WHERE id=$1`, orderID); err != nil {
+		return nil, err
+	}
+	if b.CheckoutKey != "" {
+		if _, err := tx.Exec(ctx, `UPDATE orders SET checkout_key=$1 WHERE id=$2`, b.CheckoutKey, orderID); err != nil {
+			return nil, err
 		}
 	}
 
@@ -540,8 +598,9 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 	var customerID int64
 	err = tx.QueryRow(ctx, `SELECT id FROM customers WHERE LOWER(email)=$1 ORDER BY id DESC LIMIT 1`, b.BuyerEmail).Scan(&customerID)
 	if err == nil {
-		_, err = tx.Exec(ctx, `UPDATE customers SET name=$1,email=$2,phone=$3,document_number=$4,country=$5,city=$6,last_interest=$7,status='active' WHERE id=$8`,
-			b.BuyerName, b.BuyerEmail, b.BuyerPhone, b.DocumentNumber, country, b.City, summary, customerID)
+		// Checkout delivery details are an order snapshot, not permission to overwrite
+		// a verified account matched by email (especially during guest checkout).
+		_, err = tx.Exec(ctx, `UPDATE customers SET last_interest=$1 WHERE id=$2`, summary, customerID)
 	} else {
 		err = tx.QueryRow(ctx, `INSERT INTO customers (name,email,phone,document_number,country,city,last_interest,status,internal_notes) VALUES ($1,$2,$3,$4,$5,$6,$7,'active',NULL) RETURNING id`,
 			b.BuyerName, b.BuyerEmail, b.BuyerPhone, b.DocumentNumber, country, b.City, summary).Scan(&customerID)
@@ -571,7 +630,14 @@ func (s *Store) FindOrder(ctx context.Context, code, email string) (*Order, erro
 	return &o, nil
 }
 
+type ItemSelection struct {
+	Quantity    int
+	Color, Size string
+}
+
 type Buyer struct {
+	Selections     map[string][]ItemSelection
+	CheckoutKey    string
 	BuyerName      string
 	BuyerEmail     string
 	BuyerPhone     string

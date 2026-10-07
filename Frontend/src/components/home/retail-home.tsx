@@ -2,7 +2,6 @@ import Image from 'next/image';
 import {ArrowRight, HandHeart, Leaf, MapPinned, ShieldCheck} from 'lucide-react';
 import {Link} from '@/i18n/navigation';
 import {getProducts} from '@/lib/backend';
-import {NewsletterInvite} from './newsletter-invite';
 import {HeroCarousel} from './hero-carousel';
 
 type Locale='es'|'en'|'it'|'fr'|'pl';
@@ -27,6 +26,5 @@ export async function RetailHome({locale}:{locale:string}){
     <section className="retail-featured"><p className="retail-section-label">{t.featured}</p><div>{featured.map((product,index)=><Link href={`/catalogo/${product.slug}`} className="retail-feature-card" key={product.slug}><figure><Image src={product.image} fill sizes="(max-width:720px) 82vw, 33vw" alt={product.name}/>{index===0&&<span>Nuevo</span>}{index===2&&<span>Premium</span>}</figure><h2>{product.name}</h2><p>{product.fiber}</p></Link>)}</div></section>
     <section className="retail-categories"><header><h2>{t.categories}</h2><Link href="/catalogo" aria-label={t.cta}><ArrowRight/></Link></header><div>{categories.map(category=><Link href="/catalogo" key={category.name}><figure><Image src={category.image} fill sizes="(max-width:720px) 47vw, 25vw" alt=""/></figure><p>{category.name}</p></Link>)}</div></section>
     <section className="retail-commitment"><h2>{t.commitment}</h2><div className="commitment-grid">{commitments.map(({icon:Icon,title,body})=><article key={title}><Icon size={36} strokeWidth={1.15}/><h3>{title}</h3><p>{body}</p></article>)}</div><div className="commitment-origin"><span>PE</span><p>Huancayo<br/>3,259 m</p></div></section>
-    <NewsletterInvite/>
   </main>;
 }

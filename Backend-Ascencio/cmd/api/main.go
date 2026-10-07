@@ -61,10 +61,15 @@ func main() {
 		log.Fatalf("migrate: %v", err)
 	}
 	if crmDSN := os.Getenv("CRM_DATABASE_URL"); crmDSN != "" {
-		crm,err:=pgxpool.New(ctx,crmDSN)
-		if err!=nil { log.Fatal("CRM: configuración inválida") }
+		crm, err := pgxpool.New(ctx, crmDSN)
+		if err != nil {
+			log.Fatal("CRM: configuración inválida")
+		}
 		defer crm.Close()
-		stSvc.CRM=crm
+		stSvc.CRM = crm
+		if err := stSvc.MigrateCommerceCRM(ctx); err != nil {
+			log.Fatal("CRM: no se pudo preparar el puente comercial: ", err)
+		}
 		go stSvc.RunCRMSync(ctx)
 	}
 
@@ -136,10 +141,10 @@ func registerRoutes(mux *http.ServeMux, app *handlers.App, cfg *config.Config) {
 	mux.HandleFunc("OPTIONS /api/v1/cart", wrap(app.HandleAPICart))
 	mux.HandleFunc("POST /api/v1/auth/register", wrap(app.HandleAPIRegister))
 	mux.HandleFunc("POST /api/v1/auth/profile", wrap(app.HandleAPICompleteProfile))
-	for _,method:=range []string{"POST","OPTIONS"} {
-		mux.HandleFunc(method+" /api/v1/auth/social-email",wrap(app.HandleAPISocialEmail))
-		mux.HandleFunc(method+" /api/v1/auth/social-confirm",wrap(app.HandleAPISocialConfirm))
-		mux.HandleFunc(method+" /api/v1/auth/social-cancel",wrap(app.HandleAPISocialCancel))
+	for _, method := range []string{"POST", "OPTIONS"} {
+		mux.HandleFunc(method+" /api/v1/auth/social-email", wrap(app.HandleAPISocialEmail))
+		mux.HandleFunc(method+" /api/v1/auth/social-confirm", wrap(app.HandleAPISocialConfirm))
+		mux.HandleFunc(method+" /api/v1/auth/social-cancel", wrap(app.HandleAPISocialCancel))
 	}
 	mux.HandleFunc("OPTIONS /api/v1/auth/profile", wrap(app.HandleAPICompleteProfile))
 	mux.HandleFunc("OPTIONS /api/v1/auth/register", wrap(app.HandleAPIRegister))

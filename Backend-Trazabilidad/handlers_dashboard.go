@@ -28,7 +28,7 @@ func (a *App) hDashboard(w http.ResponseWriter, r *http.Request) {
 		{"Clientes", "/clientes", "bi-person-hearts", "info", "clientes"},
 		{"Productos", "/productos", "bi-box-seam", "warning", "productos"},
 		{"Pedidos", "/pedidos", "bi-cart3", "danger", "pedidos"},
-		{"Lotes", "/lotes", "bi-stack", "secondary", "lotes"},
+		{"Inventario", "/lotes", "bi-stack", "secondary", "lotes"},
 		{"Compras", "/compras", "bi-bag-check", "dark", "compras"},
 		{"Pagos", "/pagos", "bi-cash-stack", "primary", "comprobantes_pago"},
 		{"Incidentes", "/incidentes", "bi-exclamation-triangle", "danger", "reportes_incidentes"},
@@ -57,11 +57,13 @@ func (a *App) hDashboard(w http.ResponseWriter, r *http.Request) {
 		incidents = []map[string]any{}
 	}
 
+	webResumen, _ := qOne(db, `SELECT (SELECT count(*) FROM web_catalogo_snapshot WHERE activo) AS productos,(SELECT count(*) FROM web_pedidos) AS pedidos,(SELECT ultimo_exito FROM web_integracion_estado WHERE id=1) AS ultimo_exito`)
 	data := map[string]any{
 		"Active": "/", "Nav": nav("/"),
-		"Cards": cards,
-		"PedidosRecientes": pedidos,
+		"Cards":               cards,
+		"PedidosRecientes":    pedidos,
 		"IncidentesRecientes": incidents,
+		"WebResumen":          webResumen,
 	}
 	a.render(w, r, "dashboard", data)
 }

@@ -19,7 +19,7 @@ export function RetailFooter(){
     <div><h2>{t.contact}</h2><p><Phone size={13}/>+51 972 842 875</p><p><Mail size={13}/>contacto@ascencioperu.com</p><p><MapPin size={13}/>Huancayo, Perú</p></div>
     <div><h2>{t.info}</h2><Link href="/contacto">{t.private}</Link><Link href="/historia">{t.story}</Link><Link href="/libro-reclamaciones">{t.claims}</Link></div>
     <div><h2>Social</h2><p className="retail-social"><Instagram/><Linkedin/></p></div>
-    <div><h2>{t.join}</h2><form><label className="sr-only" htmlFor="retail-newsletter">Email</label><input id="retail-newsletter" type="email" placeholder={t.email}/><button type="button">{t.subscribe}</button></form><small>{t.news}</small></div>
+    <div><h2>{t.private}</h2><Link href="/contacto">{t.contact}</Link><a href="mailto:contacto@ascencioperu.com">contacto@ascencioperu.com</a></div>
     <p className="retail-copyright">© 2026 Ascencio Perú · Marca registrada</p>
   </footer>;
 }

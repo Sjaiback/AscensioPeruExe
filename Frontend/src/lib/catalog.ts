@@ -5,6 +5,7 @@ export type Product = {
   fiber: string;
   description: string;
   price: number;
+  stock?: number;
   image: string;
   gallery: string[];
   colors: {name: string; hex: string}[];

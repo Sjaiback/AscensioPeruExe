@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"net/http"
@@ -63,7 +63,7 @@ func (a *App) hPedidoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, "pedido_form", data)
 }
 
-// savePedidoDetalle graba las filas de producto del form (item 1..n, omitiendo vacÃ­as).
+// savePedidoDetalle graba las filas de producto del form (item 1..n, omitiendo vacías).
 func savePedidoDetalle(tx *RebindTx, codigo string, f url.Values) error {
 	prods := f["productos"]
 	cants := f["cantidad"]
@@ -217,12 +217,17 @@ func (a *App) hPedidoDetail(w http.ResponseWriter, r *http.Request) {
 		"Detalle": detalle, "Composicion": composicion, "Reservas": reservas,
 		"Despachos": despachos, "Pagos": pagos,
 	}
+	data["WebPedido"], _ = qOne(db, `SELECT * FROM web_pedidos WHERE codigo_pedido=?`, id)
 	a.render(w, r, "pedido_detail", data)
 }
 
 func (a *App) hPedidoEditForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
+	if a.isWebPedido(id) {
+		redirectMsg(w, r, "/pedidos/"+id, "Usa el panel de seguimiento web; los datos originales de compra se conservan.", "info")
+		return
+	}
 	row, err := qOne(db, "SELECT * FROM pedidos WHERE codigo_pedido=?", id)
 	if err != nil {
 		redirectMsg(w, r, "/pedidos", "Pedido no encontrado", "danger")
@@ -257,6 +262,10 @@ func (a *App) hPedidoEditForm(w http.ResponseWriter, r *http.Request) {
 func (a *App) hPedidoEditSave(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
+	if a.isWebPedido(id) {
+		http.Error(w, "Los datos originales del pedido web no se pueden reemplazar. Usa seguimiento web.", http.StatusConflict)
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		redirectMsg(w, r, "/pedidos", "Error de formulario", "danger")
 		return
@@ -315,6 +324,10 @@ func (a *App) hPedidoEditSave(w http.ResponseWriter, r *http.Request) {
 func (a *App) hPedidoDelete(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
+	if a.isWebPedido(id) {
+		redirectMsg(w, r, "/pedidos/"+id, "Conserva la trazabilidad: cancela el pedido web en lugar de eliminarlo.", "warning")
+		return
+	}
 	var nDesp, nResv, nApl int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM despachos WHERE codigo_pedido=?`, id).Scan(&nDesp)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM reservas_inventario WHERE codigo_pedido=?`, id).Scan(&nResv)

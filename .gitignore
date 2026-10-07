@@ -22,6 +22,9 @@ npm-debug.log*
 # Logs, temp y SO
 *.log
 *.pid
+.local-runtime/
+Frontend/story-community-reduced.jpg
+Frontend/.next-*/
 .DS_Store
 Thumbs.db
 

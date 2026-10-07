@@ -50,7 +50,10 @@ func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
 		"Ficha": map[string]any{},
 	}
-	if err:=a.yarnEditorData(data,"");err!=nil{http.Error(w,"No se pudo cargar el catálogo de hilos",500);return}
+	if err := a.yarnEditorData(data, ""); err != nil {
+		http.Error(w, "No se pudo cargar el catálogo de hilos", 500)
+		return
+	}
 	a.render(w, r, "producto_form", data)
 }
 
@@ -92,9 +95,9 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err:=saveGarmentComposition(tx,codigo,f.Get("composicion_hilos"));err!=nil {
+	if err := saveGarmentComposition(tx, codigo, f.Get("composicion_hilos")); err != nil {
 		tx.Rollback()
-		redirectMsg(w,r,"/productos/nuevo",err.Error(),"danger")
+		redirectMsg(w, r, "/productos/nuevo", err.Error(), "danger")
 		return
 	}
 
@@ -175,7 +178,8 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		"Proveedores": proveedores, "ClientesInteres": clientesInteres,
 		"Publicado": publicado, "SlugTienda": slugTienda, "EstadoPub": estadoPub,
 	}
-	data["FibrasCalculadas"],_=a.garmentFibers(id)
+	data["FibrasCalculadas"], _ = a.garmentFibers(id)
+	data["WebStock"], _ = qOne(db, `SELECT * FROM web_catalogo_snapshot WHERE codigo_producto=?`, id)
 	a.render(w, r, "producto_detail", data)
 }
 
@@ -216,7 +220,10 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 		"Materias": materias, "Comp": comp, "CompPrincipal": compPrincipal,
 		"Ficha": ficha, "Mode": "editar",
 	}
-	if err:=a.yarnEditorData(data,id);err!=nil{http.Error(w,"No se pudo cargar la composición de hilos",500);return}
+	if err := a.yarnEditorData(data, id); err != nil {
+		http.Error(w, "No se pudo cargar la composición de hilos", 500)
+		return
+	}
 	a.render(w, r, "producto_form", data)
 }
 
@@ -250,9 +257,9 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err:=saveGarmentComposition(tx,id,f.Get("composicion_hilos"));err!=nil {
+	if err := saveGarmentComposition(tx, id, f.Get("composicion_hilos")); err != nil {
 		tx.Rollback()
-		redirectMsg(w,r,"/productos/"+id+"/editar",err.Error(),"danger")
+		redirectMsg(w, r, "/productos/"+id+"/editar", err.Error(), "danger")
 		return
 	}
 

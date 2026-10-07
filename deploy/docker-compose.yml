@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 12
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     # Nota: si no quieres exponer 5432 al público, comenta el bloque ports.
 
   # ── Ecommerce backend (Go API, DB ascencio, sirve /assets y el puente) ──
@@ -38,6 +38,7 @@ services:
       DB_NAME: ascencio
       DB_USER: ${DB_USER:-postgres}
       DB_PASS: ${DB_PASS}
+      CRM_DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS}@db:5432/CRM_Ascencio?sslmode=disable
       SESSION_SECRET: ${SESSION_SECRET}
       PUBLISH_TOKEN: ${PUBLISH_TOKEN:-}
       STATIC_DIR: data
@@ -75,13 +76,14 @@ services:
     environment:
       DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS}@db:5432/CRM_Ascencio?sslmode=disable
       PORT: "5000"
+      ERP_BIND_HOST: "0.0.0.0"
       ELECTRONICA_PUBLISH_URL: ${ELECTRONICA_PUBLISH_URL:-http://backend-ecommerce:8080/api/v1/admin/products}
       ELECTRONICA_PUBLISH_TOKEN: ${PUBLISH_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
 
   # ── Frontend (Next.js standalone) ──
   frontend:

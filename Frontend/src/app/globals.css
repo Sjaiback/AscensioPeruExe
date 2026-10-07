@@ -1062,22 +1062,29 @@ body:has(.retail-home) .retail-hero{height:clamp(680px,100svh,1080px);min-height
 
 /* Community chapter: a hanging narrator and a warm photographic scrapbook. */
 .story-community-heading{text-align:center}
-.story-community-mountains{display:block;width:clamp(110px,10vw,170px);height:auto;margin:0 auto 8px}
-.story-chapter .story-community-title{margin:0;color:#79290f;font:500 clamp(2.8rem,4.5vw,5.3rem)/.86 var(--font-warm-serif),Georgia,serif;letter-spacing:-.045em}
+.story-community-mountains{display:block;width:clamp(90px,8vw,135px);height:auto;margin:0 auto 6px}
+.story-chapter .story-community-title{margin:0;color:#79290f;font:500 clamp(2.5rem,3.6vw,4.2rem)/.9 var(--font-warm-serif),Georgia,serif;letter-spacing:-.045em}
 .story-community-title span,.story-community-title em{display:block}
 .story-community-title em{font-weight:500;line-height:.95}
-.story-community-heading .story-legacy-ornament{width:36%;margin:14px auto 16px;color:#a04c29}
-.story-chapter.is-second-scene article{padding:clamp(24px,2.5vw,42px);border:1px solid rgba(176,127,82,.28);border-radius:36px;background:#fff6e8 url('/media/story-paper-grain.svg') repeat;box-shadow:0 18px 50px rgba(88,62,38,.1);backdrop-filter:none}
+.story-community-heading .story-legacy-ornament{width:36%;margin:12px auto 14px;color:#a04c29}
+.story-chapter.is-second-scene article{padding:clamp(22px,2vw,32px);border:1px solid rgba(176,127,82,.28);border-radius:32px;background:#fff6e8 url('/media/story-paper-grain.svg') repeat;box-shadow:0 18px 50px rgba(88,62,38,.1);backdrop-filter:none}
 .story-chapter.is-second-scene article::after{display:block;top:-13px;left:38px;right:auto;bottom:auto;width:24px;height:24px;border:0;border-top:1px solid rgba(176,127,82,.28);border-left:1px solid rgba(176,127,82,.28);background:#fff6e8;transform:rotate(45deg);backdrop-filter:none}
-.story-chapter.is-second-scene .story-chapter-text{font:400 clamp(.98rem,1.2vw,1.35rem)/1.55 Georgia,serif;color:#513a2d;letter-spacing:0}
-.story-chapter.is-second-scene .story-second-mascot{left:-1vw;top:-7vw;width:clamp(270px,25vw,430px)}
+.story-chapter.is-second-scene .story-chapter-text{font:400 clamp(.98rem,1.05vw,1.18rem)/1.5 Georgia,serif;color:#513a2d;letter-spacing:0}
+.story-chapter.is-second-scene .story-second-mascot{left:-1vw;top:-6vw;width:clamp(220px,20vw,330px)}
 @media(min-width:901px){
-  .story-chapter.is-second-scene .story-dialogue{position:absolute;grid-column:auto;grid-row:auto;left:16%;top:8%;width:35%;max-width:650px}
-  .story-chapter.is-second-scene .story-visual-community{position:absolute;grid-column:auto;grid-row:auto;left:53%;top:7%;width:44%;height:87%;max-height:none}
+  .story-chapter.is-second-scene .story-dialogue{position:absolute;grid-column:auto;grid-row:auto;left:18%;top:8%;width:33%;max-width:620px}
+  .story-chapter.is-second-scene .story-visual-community{position:absolute;grid-column:auto;grid-row:auto;left:55%;top:12%;width:40%;height:76%;max-height:none}
   .story-visual-community .story-image-1{left:0;top:0;width:62%}
   .story-visual-community .story-image-2{right:0;top:20%;width:47%}
   .story-visual-community .story-image-3{left:39%;bottom:1%;width:39%}
   .story-visual-community .story-image-1 .story-photo-surface{aspect-ratio:1.1}
+}
+@media(min-width:901px) and (max-height:750px){
+  .story-chapter.is-second-scene .story-dialogue{top:5%}
+  .story-chapter .story-community-title{font-size:clamp(2.3rem,3.3vw,3.5rem)}
+  .story-community-mountains{width:100px}
+  .story-chapter.is-second-scene article{padding:22px 28px}
+  .story-chapter.is-second-scene .story-chapter-text{font-size:1rem;line-height:1.45}
 }
 @media(max-width:900px){
   .story-chapter.is-second-scene .story-second-mascot{left:-8px;top:-48px;width:clamp(140px,22vw,190px)}
@@ -1089,4 +1096,49 @@ body:has(.retail-home) .retail-hero{height:clamp(680px,100svh,1080px);min-height
   .story-community-heading .story-legacy-ornament{margin:7px auto 10px}
   .story-chapter.is-second-scene article{padding:20px 24px;border-radius:28px}
   .story-chapter.is-second-scene .story-chapter-text{font-size:clamp(.86rem,1.75vw,1.05rem);line-height:1.5}
+}
+
+/* A restrained white gallery frame keeps large monitors comfortable. */
+:root{--page-gutter:clamp(16px,2.8vw,64px);--page-width:1720px}
+html{background:#fff}
+body{width:min(var(--page-width),calc(100% - 2 * var(--page-gutter)));margin-inline:auto;background:#fff}
+.site-header.is-storefront,.site-header.is-storefront.is-compact,
+body:has(.retail-home) .site-header.is-storefront.is-home:not(.is-compact),
+body:has(.retail-home) .site-header.is-storefront.is-home.is-compact{
+  left:50%;width:min(var(--page-width),calc(100% - 2 * var(--page-gutter)));transform:translateX(-50%);
+}
+body:has(.retail-home) .retail-hero{width:100%;margin-top:12px;height:clamp(470px,34vw,610px)}
+.hero-offer h1,.hero-offer h2{overflow-wrap:normal;word-break:normal;hyphens:none;text-wrap:balance}
+body:has(.retail-home) .hero-offer{width:min(420px,32vw)}
+.story-chapter.is-second-scene .story-chapter-text{text-align:left;text-wrap:pretty;font-family:var(--font-warm-serif),Georgia,serif;font-size:clamp(1.1rem,1.2vw,1.35rem);line-height:1.48;letter-spacing:.005em}
+.story-chapter .story-community-title{font-weight:600;letter-spacing:-.035em;line-height:.94}
+.story-community-title em{font-weight:500}
+@media(min-width:901px) and (max-height:750px){
+  .story-chapter.is-second-scene .story-chapter-text{font-size:1.08rem;line-height:1.4}
+}
+@media(max-width:900px){
+  :root{--page-gutter:12px}
+  .story-chapter.is-second-scene .story-chapter-text{font-size:clamp(.98rem,1.8vw,1.12rem);line-height:1.38}
+}
+@media(max-width:520px){
+  :root{--page-gutter:6px}
+  body:has(.retail-home) .retail-hero{height:clamp(350px,105vw,430px);margin-top:6px}
+  body:has(.retail-home) .hero-offer{width:76%}
+  .story-chapter.is-second-scene .story-dialogue{bottom:2%;left:4%;right:4%}
+  .story-chapter.is-second-scene article{padding:16px 20px}
+  .story-chapter .story-community-title{font-size:1.8rem}
+  .story-community-mountains{width:70px}
+  .story-chapter.is-second-scene .story-chapter-text{font-size:.96rem;line-height:1.35}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:900px) and (max-height:700px){
+  .story-chapter .story-dialogue{bottom:3%;left:4%;right:4%}
+  .story-chapter .story-dialogue article{max-height:43svh;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px}
+  .story-chapter.is-first-scene .story-dialogue article{max-height:60svh}
+  .story-chapter.is-second-scene .story-visual{height:27%;width:65%;left:32%;top:3%}
+  .story-chapter .story-community-title{font-size:1.45rem}
+  .story-community-mountains{width:58px}
+  .story-chapter.is-second-scene .story-chapter-text{font-size:.9rem;line-height:1.4}
+  .story-chapter .story-legacy-heading span{font-size:1.2rem}
+  .story-chapter .story-legacy-heading strong{font-size:2rem}
 }

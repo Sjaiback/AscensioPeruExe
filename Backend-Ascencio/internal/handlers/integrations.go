@@ -56,9 +56,10 @@ func (a *App) HandleDocumentLookup(c *Ctx) {
 		return
 	}
 	out := map[string]any{"ok": true, "type": res.Kind, "number": res.Number, "name": res.Name, "address": res.Address, "email": "", "phone": ""}
-	if existing, derr := a.Store.FindCustomerByDocument(ctx, number); derr == nil {
-		out["email"] = existing.Email
-		out["phone"] = existing.Phone
+	// A document lookup must not disclose another customer's private contact data.
+	if c.Customer != nil && c.Customer.DocumentNumber == number {
+		out["email"] = c.Customer.Email
+		out["phone"] = c.Customer.Phone
 	}
 	a.writeJSON(c, http.StatusOK, out)
 }
@@ -150,7 +151,7 @@ func (a *App) HandleGoogleCallback(c *Ctx) {
 		a.redirect(c, a.frontendURL("es?social_error=1"))
 		return
 	}
-	a.finishSocialLogin(c,"google",user.ID,user.Email,user.Name,user.FirstName,user.LastName,user.Verified)
+	a.finishSocialLogin(c, "google", user.ID, user.Email, user.Name, user.FirstName, user.LastName, user.Verified)
 }
 
 func (a *App) socialStart(c *Ctx, provider string) {
@@ -225,8 +226,11 @@ func (a *App) socialCallback(c *Ctx, provider string) {
 	} else {
 		user, err = providers.FacebookUserInfo(ctx, access)
 	}
-	if err != nil || user==nil || user.ID=="" { a.redirect(c,a.frontendURL("es?social_error=1"));return }
-	a.finishSocialLogin(c,provider,user.ID,user.Email,user.Name,user.FirstName,user.LastName,user.EmailVerified)
+	if err != nil || user == nil || user.ID == "" {
+		a.redirect(c, a.frontendURL("es?social_error=1"))
+		return
+	}
+	a.finishSocialLogin(c, provider, user.ID, user.Email, user.Name, user.FirstName, user.LastName, user.EmailVerified)
 }
 func (a *App) HandleGithubStart(c *Ctx)      { a.socialStart(c, "github") }
 func (a *App) HandleGithubCallback(c *Ctx)   { a.socialCallback(c, "github") }

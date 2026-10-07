@@ -1,5 +1,13 @@
 {{ define "content" }}
-<h4 class="mb-4"><i class="bi bi-speedometer2"></i> Dashboard</h4>
+<h4 class="mb-2"><i class="bi bi-speedometer2"></i> Resumen de tu negocio</h4>
+<p class="text-secondary mb-4">Gestiona tus clientes, prendas, compras y pedidos desde un solo lugar.</p>
+{{ with .WebResumen }}
+<div class="alert alert-light border d-flex flex-wrap gap-3 align-items-center">
+  <div class="flex-grow-1"><strong><i class="bi bi-link-45deg"></i> Tienda web conectada</strong><br><small>{{ .productos }} productos activos · {{ .pedidos }} pedidos web · Última sincronización: {{ if .ultimo_exito }}{{ dateTf .ultimo_exito }}{{ else }}pendiente{{ end }}</small></div>
+  <a href="/pedidos" class="btn btn-outline-primary btn-sm">Ver pedidos</a>
+</div>
+{{ else }}<div class="alert alert-warning">La tienda todavía no ha sincronizado. Inicia también la API del ecommerce.</div>{{ end }}
+<details class="card mb-4"><summary class="card-body fw-semibold">¿Por dónde empezar?</summary><div class="card-body pt-0"><ol class="mb-0"><li>Registra proveedores y revisa el catálogo de hilos.</li><li>Registra una compra y recibe los hilos en Inventario.</li><li>Crea la prenda, su ficha técnica y su composición.</li><li>Publica la prenda en la tienda, con precio, foto y stock disponible.</li><li>Los clientes y pedidos web llegan automáticamente; registra los pagos y gestiona la entrega.</li></ol><p class="small text-secondary mt-3 mb-0">El stock comercial web son prendas disponibles para vender. El inventario de hilos registra materia prima: no son la misma cantidad ni se consumen automáticamente al crear una ficha.</p></div></details>
 <div class="row g-3 mb-4">
 {{ range $c := .Cards }}
   <div class="col-6 col-md-3">

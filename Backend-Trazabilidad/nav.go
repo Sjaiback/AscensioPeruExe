@@ -10,7 +10,7 @@ type NavItem struct {
 // nav retorna el menú con el ítem activo marcado.
 func nav(active string) []NavItem {
 	items := []NavItem{
-		{"/", "bi-speedometer2", "Dashboard"},
+		{"/", "bi-speedometer2", "Resumen"},
 		{"/trabajadores", "bi-people-fill", "Trabajadores"},
 		{"/roles", "bi-person-badge", "Roles"},
 		{"/incidentes", "bi-exclamation-triangle", "Incidentes"},
@@ -25,10 +25,6 @@ func nav(active string) []NavItem {
 	}
 	if active == "" {
 		active = "/"
-	}
-	// marcar activo
-	for i := range items {
-		items[i].URL = items[i].URL
 	}
 	_ = active
 	return items

@@ -58,8 +58,12 @@ func (a *App) HandleAPIRegister(c *Ctx) {
 	document := strings.ToUpper(strings.TrimSpace(input.DocumentNumber))
 
 	var errors []string
-	profile := store.Customer{FirstName:input.FirstName,LastName:input.LastName,DocumentType:input.DocumentType,DocumentNumber:document,Country:country,Phone:input.Phone}
-	if err:=validateB2CProfile(&profile);err!=nil { errors=append(errors,err.Error()) } else { name=profile.Name }
+	profile := store.Customer{FirstName: input.FirstName, LastName: input.LastName, DocumentType: input.DocumentType, DocumentNumber: document, Country: country, Phone: input.Phone}
+	if err := validateB2CProfile(&profile); err != nil {
+		errors = append(errors, err.Error())
+	} else {
+		name = profile.Name
+	}
 	if utf8Len(name) < 3 || utf8Len(name) > 180 {
 		errors = append(errors, "Ingresa tu nombre completo.")
 	}
@@ -140,12 +144,23 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 		a.writeAPI(c.W, http.StatusForbidden, map[string]string{"error": exportOnlyText(c.Locale)})
 		return
 	}
-	if c.Customer!=nil && !c.Customer.ProfileComplete() { a.writeAPI(c.W,422,map[string]string{"error":"Completa tus datos personales antes de comprar."});return }
+	if c.Customer != nil && !c.Customer.ProfileComplete() {
+		a.writeAPI(c.W, 422, map[string]string{"error": "Completa tus datos personales antes de comprar."})
+		return
+	}
 	var input struct {
-		BuyerName      string `json:"buyerName"`
+		BuyerName   string `json:"buyerName"`
+		CheckoutKey string `json:"checkoutKey"`
+		Items       []struct {
+			Slug     string `json:"slug"`
+			Quantity int    `json:"quantity"`
+			Color    string `json:"color"`
+			Size     string `json:"size"`
+		} `json:"items"`
 		BuyerEmail     string `json:"buyerEmail"`
 		BuyerPhone     string `json:"buyerPhone"`
 		DocumentNumber string `json:"documentNumber"`
+		DocumentType   string `json:"documentType"`
 		Region         string `json:"region"`
 		City           string `json:"city"`
 		Address        string `json:"address"`
@@ -163,7 +178,46 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 		a.writeAPI(c.W, http.StatusConflict, map[string]string{"error": "Token de seguridad inválido."})
 		return
 	}
-	data := a.cartData(c)
+	cart := c.SES.Cart()
+	selections := map[string][]store.ItemSelection{}
+	if input.Items != nil {
+		if len(input.Items) == 0 || len(input.Items) > 40 {
+			a.writeAPI(c.W, 422, map[string]string{"error": "Revisa las prendas del carrito."})
+			return
+		}
+		cart = map[string]int{}
+		for _, item := range input.Items {
+			if item.Quantity < 1 || item.Quantity > 20 || item.Slug != cleanSlug(item.Slug) {
+				a.writeAPI(c.W, 422, map[string]string{"error": "Cantidad o producto inválido."})
+				return
+			}
+			p, err := a.productBySlug(c, item.Slug)
+			if err != nil {
+				a.writeAPI(c.W, 422, map[string]string{"error": "Una prenda ya no está disponible."})
+				return
+			}
+			product := apiProductFrom(p)
+			validColor := false
+			for _, color := range product.Colors {
+				if color.Name == item.Color {
+					validColor = true
+				}
+			}
+			if !validColor || !containsString(product.Sizes, item.Size) {
+				a.writeAPI(c.W, 422, map[string]string{"error": "Revisa el color y la talla seleccionados."})
+				return
+			}
+			cart[item.Slug] += item.Quantity
+			if cart[item.Slug] > 20 {
+				a.writeAPI(c.W, 422, map[string]string{"error": "Máximo 20 unidades por prenda."})
+				return
+			}
+			selections[item.Slug] = append(selections[item.Slug], store.ItemSelection{Quantity: item.Quantity, Color: item.Color, Size: item.Size})
+		}
+	}
+	if c.Customer != nil {
+		input.BuyerEmail = c.Customer.Email
+	}
 	var errors []string
 	get := func(v string) string { return strings.TrimSpace(v) }
 
@@ -183,8 +237,14 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 	if utf8Len(get(input.BuyerPhone)) < 6 || utf8Len(get(input.BuyerPhone)) > 30 {
 		errors = append(errors, "Ingresa un teléfono válido.")
 	}
-	if utf8Len(get(input.DocumentNumber)) < 6 || utf8Len(get(input.DocumentNumber)) > 20 {
+	if utf8Len(get(input.DocumentNumber)) < 4 || utf8Len(get(input.DocumentNumber)) > 30 {
 		errors = append(errors, "Ingresa un documento válido.")
+	}
+	if input.DocumentType != "" {
+		profile := store.Customer{FirstName: "Cliente", LastName: "Web", Country: "PE", DocumentType: input.DocumentType, DocumentNumber: input.DocumentNumber}
+		if err := validateB2CProfile(&profile); err != nil {
+			errors = append(errors, err.Error())
+		}
 	}
 	if !containsString(a.CFG.ShippingAgencies, get(input.ShippingAgency)) {
 		errors = append(errors, "Selecciona una agencia válida.")
@@ -195,7 +255,7 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 	if !input.AcceptTerms {
 		errors = append(errors, "Debes aceptar los términos de compra y privacidad.")
 	}
-	if len(data.Items) == 0 {
+	if len(cart) == 0 {
 		errors = append(errors, "Tu carrito está vacío.")
 	}
 	errors = dedupeStrings(errors)
@@ -205,6 +265,8 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 	}
 
 	buyer := store.Buyer{
+		Selections:     selections,
+		CheckoutKey:    strings.TrimSpace(input.CheckoutKey),
 		BuyerName:      get(input.BuyerName),
 		BuyerEmail:     strings.ToLower(get(input.BuyerEmail)),
 		BuyerPhone:     get(input.BuyerPhone),
@@ -216,7 +278,7 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 		PaymentMethod:  get(input.PaymentMethod),
 		CustomerNotes:  strings.TrimSpace(input.CustomerNotes),
 	}
-	order, err := a.Store.CreateCheckoutOrder(c.R.Context(), c.SES.Cart(), "PE", buyer, clientIP(c.R), c.R.Header.Get("User-Agent"), a.customerAuthorized(c), c.Locale)
+	order, err := a.Store.CreateCheckoutOrder(c.R.Context(), cart, "PE", buyer, clientIP(c.R), c.R.Header.Get("User-Agent"), a.customerAuthorized(c), c.Locale)
 	if err != nil {
 		log.Printf("[checkout] %v", err)
 		a.writeAPI(c.W, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
@@ -275,18 +337,18 @@ func (a *App) HandleAPIExportQuote(c *Ctx) {
 		return
 	}
 	var input struct {
-		Slug             string `json:"slug"`
-		CompanyName      string `json:"companyName"`
-		ContactName      string `json:"contactName"`
-		Email            string `json:"email"`
-		Phone            string `json:"phone"`
-		Country          string `json:"country"`
-		City             string `json:"city"`
-		Quantity         string `json:"quantity"`
+		Slug              string `json:"slug"`
+		CompanyName       string `json:"companyName"`
+		ContactName       string `json:"contactName"`
+		Email             string `json:"email"`
+		Phone             string `json:"phone"`
+		Country           string `json:"country"`
+		City              string `json:"city"`
+		Quantity          string `json:"quantity"`
 		PreferredIncoterm string `json:"preferredIncoterm"`
-		DestinationPlace string `json:"destinationPlace"`
-		Message          string `json:"message"`
-		CSRF             string `json:"csrf"`
+		DestinationPlace  string `json:"destinationPlace"`
+		Message           string `json:"message"`
+		CSRF              string `json:"csrf"`
 	}
 	if err := json.NewDecoder(c.R.Body).Decode(&input); err != nil {
 		a.writeAPI(c.W, http.StatusBadRequest, map[string]string{"error": "Solicitud inválida."})
@@ -363,10 +425,20 @@ func (a *App) HandleAPIExportQuote(c *Ctx) {
 		productID = p.ID
 	}
 	_, err := a.Store.InsertExportInquiry(c.R.Context(), map[string]any{
-		"inquiry_code":       exportCode(),
-		"product_id":         productID,
-		"product_slug":       func() any { if slug != "" { return slug }; return nil }(),
-		"product_name":       func() any { if p != nil { return p.Name }; return nil }(),
+		"inquiry_code": exportCode(),
+		"product_id":   productID,
+		"product_slug": func() any {
+			if slug != "" {
+				return slug
+			}
+			return nil
+		}(),
+		"product_name": func() any {
+			if p != nil {
+				return p.Name
+			}
+			return nil
+		}(),
 		"company_name":       company,
 		"contact_name":       contact,
 		"email":              email,
@@ -401,22 +473,22 @@ func (a *App) HandleAPIClaims(c *Ctx) {
 		return
 	}
 	var input struct {
-		ConsumerName     string `json:"consumerName"`
-		DocumentType     string `json:"documentType"`
-		DocumentNumber   string `json:"documentNumber"`
-		Email            string `json:"email"`
-		Phone            string `json:"phone"`
-		Address          string `json:"address"`
-		OrderCode        string `json:"orderCode"`
-		Amount           string `json:"amount"`
-		ItemType         string `json:"itemType"`
-		ItemDescription  string `json:"itemDescription"`
-		MinorGuardian    string `json:"minorGuardian"`
+		ConsumerName      string `json:"consumerName"`
+		DocumentType      string `json:"documentType"`
+		DocumentNumber    string `json:"documentNumber"`
+		Email             string `json:"email"`
+		Phone             string `json:"phone"`
+		Address           string `json:"address"`
+		OrderCode         string `json:"orderCode"`
+		Amount            string `json:"amount"`
+		ItemType          string `json:"itemType"`
+		ItemDescription   string `json:"itemDescription"`
+		MinorGuardian     string `json:"minorGuardian"`
 		PreferredResponse string `json:"preferredResponse"`
-		Description      string `json:"description"`
-		Request          string `json:"request"`
-		AcceptTerms      bool   `json:"acceptTerms"`
-		CSRF             string `json:"csrf"`
+		Description       string `json:"description"`
+		Request           string `json:"request"`
+		AcceptTerms       bool   `json:"acceptTerms"`
+		CSRF              string `json:"csrf"`
 	}
 	if err := json.NewDecoder(c.R.Body).Decode(&input); err != nil {
 		a.writeAPI(c.W, http.StatusBadRequest, map[string]string{"error": "Solicitud inválida."})

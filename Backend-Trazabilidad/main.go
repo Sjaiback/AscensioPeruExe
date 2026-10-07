@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"log"
+	"net"
 	"net/http"
 	"os"
 )
@@ -33,7 +34,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /assets/composition-editor.js",serveCompositionEditor)
+	mux.HandleFunc("GET /assets/composition-editor.js", serveCompositionEditor)
 
 	// ── Dashboard ──
 	mux.HandleFunc("GET /", app.hDashboard)
@@ -103,6 +104,7 @@ func main() {
 	mux.HandleFunc("GET /pedidos/{id}/editar", app.hPedidoEditForm)
 	mux.HandleFunc("POST /pedidos/{id}/editar", app.hPedidoEditSave)
 	mux.HandleFunc("POST /pedidos/{id}/eliminar", app.hPedidoDelete)
+	mux.HandleFunc("POST /pedidos/{id}/estado-web", app.hWebPedidoEstado)
 
 	// ── Lotes ──
 	mux.HandleFunc("GET /lotes", app.hLotesList)
@@ -142,7 +144,8 @@ func main() {
 		port = "5000"
 	}
 	log.Printf("Servidor corriendo en http://localhost:%s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	host:=os.Getenv("ERP_BIND_HOST");if host==""{host="127.0.0.1"}
+	if err := http.ListenAndServe(net.JoinHostPort(host, port), erpSecurity(mux)); err != nil {
 		log.Fatal(err)
 	}
 }

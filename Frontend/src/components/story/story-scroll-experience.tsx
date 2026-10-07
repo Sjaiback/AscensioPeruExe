@@ -143,8 +143,9 @@ function TypedStoryText({text, reducedMotion, delay = .16}: {text: string; reduc
         visible: {transition: {delayChildren: withoutAnimation ? 0 : delay, staggerChildren: withoutAnimation ? 0 : .006}}
       }}
     >
+      <span className="sr-only">{text}</span>
       {text.split(' ').map((word, wordIndex) => (
-        <span className="story-typed-word" key={`${word}-${wordIndex}`}>
+        <span className="story-typed-word" aria-hidden="true" key={`${word}-${wordIndex}`}>
           {Array.from(word).map((character, characterIndex) => (
             <motion.span
               className="story-typed-character"
@@ -226,7 +227,7 @@ export function StoryScrollExperience() {
                 transition={{duration: prefersReducedMotion ? .01 : .72, delay: active <= 1 && !prefersReducedMotion ? .72 : 0, ease: [.22, 1, .36, 1]}}
               >
                 {active === 1 && <div className="story-community-heading">
-                  <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="(max-width: 900px) 110px, 170px" alt=""/>
+                  <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="(max-width: 900px) 90px, 135px" alt=""/>
                   <h2 className="story-community-title"><span>Un oficio que</span><span>crece en</span><em>comunidad</em></h2>
                   <div className="story-legacy-ornament" aria-hidden="true"><i/><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/><path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/></svg><i/></div>
                 </div>}
@@ -288,7 +289,7 @@ export function StoryScrollExperience() {
               transition={{duration: prefersReducedMotion ? .01 : 1.1, delay: prefersReducedMotion ? 0 : .15, ease: [.2, .82, .2, 1]}}
               aria-label="Alpaca entrando desde arriba para contar nuestra historia en comunidad"
             >
-              <Image src="/media/mascot-upside-down.png" width={1152} height={1390} sizes="(max-width: 900px) 180px, 26vw" alt=""/>
+              <Image src="/media/mascot-upside-down.png" width={1152} height={1390} sizes="(max-width: 900px) 180px, 330px" alt=""/>
             </motion.div>
           )}
           {active > 1 && (

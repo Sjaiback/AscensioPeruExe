@@ -1,41 +1,55 @@
 'use client';
 
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import type {Product} from '@/lib/catalog';
-import {backendBrowserURL} from '@/lib/backend';
 
 export type CartItem = {product: Product; quantity: number; color: string; size: string};
 type AddOptions = {color?: string; size?: string};
-type CartContextValue = {items: CartItem[]; count: number; subtotal: number; open: boolean; setOpen:(open:boolean)=>void; add:(product:Product,options?:AddOptions)=>void; remove:(slug:string)=>void; changeQuantity:(slug:string,quantity:number)=>void};
+type CartContextValue = {items: CartItem[]; count: number; subtotal: number; open: boolean; setOpen:(open:boolean)=>void; add:(product:Product,options?:AddOptions)=>void; remove:(slug:string)=>void; changeQuantity:(slug:string,quantity:number)=>void; clear:()=>void};
 
 const CartContext = createContext<CartContextValue | null>(null);
 const storageKey = 'ascencio-cart-v1';
+export const cartItemKey = (item:CartItem) => JSON.stringify([item.product.slug,item.color,item.size]);
 
 export function CartProvider({children}:{children:React.ReactNode}) {
   const [items,setItems]=useState<CartItem[]>([]);
   const [open,setOpen]=useState(false);
   const [ready,setReady]=useState(false);
-  const [backendReady,setBackendReady]=useState(false);
-  const csrfRef=useRef('');
 
-  useEffect(()=>{fetch(backendBrowserURL('/session'),{credentials:'include'}).then(response=>response.json()).then(payload=>{csrfRef.current=payload.csrf??'';setBackendReady(Boolean(payload.csrf));}).catch(()=>{});},[]);
-  const syncBackend=useCallback((slug:string,quantity:number,action?:string)=>{if(!csrfRef.current)return;void fetch(backendBrowserURL('/cart'),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfRef.current},body:JSON.stringify({slug,quantity,action})}).catch(()=>{});},[]);
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{
+      try{
+        const saved=JSON.parse(localStorage.getItem(storageKey)??'[]');
+        if(Array.isArray(saved))setItems(saved.filter((item:CartItem)=>item?.product?.slug&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=20&&typeof item.color==='string'&&typeof item.size==='string'));
+      }catch{/* Corrupt browser storage must not block shopping. */}
+      setReady(true);
+    },0);
+    return()=>window.clearTimeout(timer);
+  },[]);
+  useEffect(()=>{if(ready){try{localStorage.setItem(storageKey,JSON.stringify(items));}catch{/* Shopping still works when storage is unavailable. */}}},[items,ready]);
 
-  useEffect(()=>{const timer=window.setTimeout(()=>{try{const saved=localStorage.getItem(storageKey);if(saved)setItems(JSON.parse(saved));}catch{}setReady(true);},0);return()=>window.clearTimeout(timer);},[]);
-  useEffect(()=>{if(ready)localStorage.setItem(storageKey,JSON.stringify(items));},[items,ready]);
-  useEffect(()=>{if(!ready||!backendReady)return;items.forEach(item=>syncBackend(item.product.slug,item.quantity));},[ready,backendReady,items,syncBackend]);
-
+  // The checkout sends one authoritative selection; concurrent cookie writes are avoided.
   const add=useCallback((product:Product,options:AddOptions={})=>setItems(current=>{
-    const color=options.color??product.colors[0].name;
-    const size=options.size??product.sizes[0];
+    const color=options.color??product.colors[0]?.name??'Natural';
+    const size=options.size??product.sizes[0]??'Única';
+    const total=current.filter(item=>item.product.slug===product.slug).reduce((sum,item)=>sum+item.quantity,0);
+    if(total>=Math.min(20,product.stock??20))return current;
     const found=current.find(item=>item.product.slug===product.slug&&item.color===color&&item.size===size);
-    const quantity=found?found.quantity+1:1;
-    syncBackend(product.slug,quantity);
-    return found?current.map(item=>item===found?{...item,quantity}:item):[...current,{product,quantity,color,size}];
-  }),[syncBackend]);
-  const remove=useCallback((slug:string)=>{syncBackend(slug,0,'remove');setItems(current=>current.filter(item=>item.product.slug!==slug));},[syncBackend]);
-  const changeQuantity=useCallback((slug:string,quantity:number)=>{syncBackend(slug,quantity,quantity<1?'remove':undefined);setItems(current=>quantity<1?current.filter(item=>item.product.slug!==slug):current.map(item=>item.product.slug===slug?{...item,quantity}:item));},[syncBackend]);
-  const value=useMemo(()=>({items,count:items.reduce((sum,item)=>sum+item.quantity,0),subtotal:items.reduce((sum,item)=>sum+item.product.price*item.quantity,0),open,setOpen,add,remove,changeQuantity}),[items,open,add,remove,changeQuantity]);
+    return found?current.map(item=>item===found?{...item,product,quantity:item.quantity+1}:item):[...current,{product,quantity:1,color,size}];
+  }),[]);
+  const remove=useCallback((key:string)=>setItems(current=>current.filter(item=>cartItemKey(item)!==key&&item.product.slug!==key)),[]);
+  const changeQuantity=useCallback((key:string,quantity:number)=>setItems(current=>{
+    if(!Number.isFinite(quantity))return current;
+    return current.flatMap(item=>{
+      if(cartItemKey(item)!==key&&item.product.slug!==key)return [item];
+      if(quantity<1)return [];
+      const other=current.filter(i=>i!==item&&i.product.slug===item.product.slug).reduce((sum,i)=>sum+i.quantity,0);
+      const available=Math.min(20-other,(item.product.stock??20)-other);
+      return available<1?[]:[{...item,quantity:Math.min(Math.floor(quantity),available)}];
+    });
+  }),[]);
+  const clear=useCallback(()=>{setItems([]);setOpen(false);try{localStorage.removeItem(storageKey);}catch{}},[]);
+  const value=useMemo(()=>({items,count:items.reduce((sum,item)=>sum+item.quantity,0),subtotal:items.reduce((sum,item)=>sum+item.product.price*item.quantity,0),open,setOpen,add,remove,changeQuantity,clear}),[items,open,add,remove,changeQuantity,clear]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
