@@ -31,9 +31,9 @@ const chapters = [
     title: 'La calidad no se apura.',
     text: 'Empezamos en un taller pequeño, con manos pacientes y una idea sencilla: la calidad no se apura. Cada prenda fue hablando por nosotros y, poco a poco, los pedidos comenzaron a crecer. Con ellos también creció la familia dentro del proyecto, fortaleciendo un oficio que ya empezaba a convertirse en legado.',
     images: [
-      {src: '/media/source-03.webp', alt: 'Detalle del trabajo en telar'},
-      {src: '/media/source-11.webp', alt: 'Interior del taller Ascencio Perú'},
-      {src: '/media/source-07.webp', alt: 'Prenda terminada dentro del taller'}
+      {src: '/media/story-workshop-beginnings.png', alt: 'Los primeros tejidos en el pequeño taller familiar', caption: 'Donde todo empezó'},
+      {src: '/media/story-workshop-family.png', alt: 'Padre e hijo compartiendo el oficio junto al telar', caption: 'Un oficio que se aprende en familia'},
+      {src: '/media/story-workshop-fair.png', alt: 'Demostración del tejido en telar durante una feria', caption: 'Nuestro taller, abierto al mundo', upright: true}
     ],
     layout: 'atelier'
   },
@@ -101,11 +101,11 @@ function StoryVisual({chapter, intro = false}: {chapter: (typeof chapters)[numbe
         <motion.figure
           className={`story-image story-image-${imageIndex + 1}`}
           key={image.src}
-          initial={{opacity: 0, y: 44 + imageIndex * 12, rotate: imageIndex % 2 ? 2 : -2}}
+          initial={{opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 44 + imageIndex * 12, rotate: reducedMotion ? 0 : imageIndex % 2 ? 2 : -2}}
           animate={intro ? {opacity: 1, y: 0, rotate: imageIndex === 0 ? -2 : 3} : undefined}
           whileInView={intro ? undefined : {opacity: 1, y: 0, rotate: 0}}
           viewport={{once: true, amount: .25}}
-          transition={{duration: .85, delay: imageIndex * .12, ease: [.22, 1, .36, 1]}}
+          transition={{duration: reducedMotion ? 0 : .85, delay: reducedMotion ? 0 : imageIndex * .12, ease: [.22, 1, .36, 1]}}
           style={{position: 'absolute'}}
         >
           <div className="story-photo-surface">
@@ -190,48 +190,44 @@ export function StoryScrollExperience() {
     <main className="story-experience">
       <div className="story-narrative" id="story-narrative" ref={narrativeRef}>
         <div className="story-narrative-stage">
-          <div className="story-background-reveal" aria-hidden="true">
-            <motion.div
-              className="story-background-half"
-              initial={{clipPath: 'inset(0 100% 0 0)', opacity: 0}}
-              animate={backgroundReady ? {clipPath: 'inset(0 49.95% 0 0)', opacity: 1} : undefined}
-              transition={{duration: prefersReducedMotion ? 0 : 2.2, ease: [.45, 0, .2, 1]}}
-            >
-              <Image src="/media/story-andes-background.png" alt="" fill sizes="100vw" priority onLoad={() => setBackgroundReady(true)}/>
-            </motion.div>
-            <motion.div
-              className="story-background-half"
-              initial={{clipPath: 'inset(0 0 0 100%)', opacity: 0}}
-              animate={backgroundReady ? {clipPath: 'inset(0 0 0 49.95%)', opacity: 1} : undefined}
-              transition={{duration: prefersReducedMotion ? 0 : 2.2, ease: [.45, 0, .2, 1]}}
-            >
-              <Image src="/media/story-andes-background.png" alt="" fill sizes="100vw" priority/>
-            </motion.div>
-          </div>
+          <motion.div
+            className="story-background-reveal"
+            aria-hidden="true"
+            initial={{opacity: 0}}
+            animate={{opacity: backgroundReady ? 1 : 0}}
+            transition={{duration: prefersReducedMotion ? 0 : 1.8, ease: [.22, 1, .36, 1]}}
+          >
+            <Image src="/media/story-andes-background.png" alt="" fill sizes="100vw" priority onLoad={() => setBackgroundReady(true)}/>
+          </motion.div>
           {/* Exit the entire scene before mounting the next one, including its mascot. */}
           <AnimatePresence mode="wait">
             <motion.section
-              className={`story-chapter ${active % 2 ? 'is-reversed' : ''} ${active === 3 ? 'is-dark' : ''} ${active === 0 ? 'is-first-scene' : ''} ${active === 1 ? 'is-second-scene' : ''}`}
+              className={`story-chapter ${active % 2 ? 'is-reversed' : ''} ${active === 3 ? 'is-dark' : ''} ${active === 0 ? 'is-first-scene' : ''} ${active === 1 ? 'is-second-scene' : ''} ${active === 2 ? 'is-third-scene' : ''}`}
               key={chapter.marker}
               initial={{opacity: active === 1 ? 1 : 0, y: prefersReducedMotion || active === 1 ? 0 : 44, filter: prefersReducedMotion || active === 1 ? 'none' : 'blur(8px)'}}
               animate={{opacity: 1, y: 0, filter: 'blur(0px)'}}
               exit={{opacity: 1, y: 0, filter: 'blur(0px)'}}
               transition={{duration: prefersReducedMotion ? .01 : .72, ease: [.22, 1, .36, 1]}}
             >
-              <StoryVisual chapter={chapter} intro={active <= 1}/>
+              <StoryVisual chapter={chapter} intro={active <= 2}/>
               <motion.div
                 className="story-dialogue"
-                initial={active <= 1 ? {opacity: 0, scale: .965, y: 24} : false}
+                initial={active <= 2 && !prefersReducedMotion ? {opacity: 0, scale: .965, y: 24} : false}
                 animate={{opacity: 1, scale: 1, y: 0}}
                 exit={{opacity: active === 0 ? 1 : 0, scale: 1, y: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0, ease: 'easeOut'}}}
-                transition={{duration: prefersReducedMotion ? .01 : .72, delay: active <= 1 && !prefersReducedMotion ? .72 : 0, ease: [.22, 1, .36, 1]}}
+                transition={{duration: prefersReducedMotion ? .01 : .72, delay: active <= 2 && !prefersReducedMotion ? .72 : 0, ease: [.22, 1, .36, 1]}}
               >
+                <motion.article exit={{opacity: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0}}}>
                 {active === 1 && <div className="story-community-heading">
                   <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="(max-width: 900px) 90px, 135px" alt=""/>
-                  <h2 className="story-community-title"><span>Un oficio que</span><span>crece en</span><em>comunidad</em></h2>
+                  <h2 className="story-community-title"><span>Un oficio que</span>{' '}<span>crece en</span>{' '}<em>comunidad</em></h2>
                   <div className="story-legacy-ornament" aria-hidden="true"><i/><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/><path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/></svg><i/></div>
                 </div>}
-                <motion.article exit={{opacity: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0}}}>
+                {active === 2 && <div className="story-workshop-heading">
+                  <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="110px" alt=""/>
+                  <h2 className="story-workshop-title"><span>Nuestro pequeño</span>{' '}<em>gran comienzo.</em></h2>
+                  <div className="story-legacy-ornament" aria-hidden="true"><i/><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/><path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/></svg><i/></div>
+                </div>}
                   {active === 0 ? <>
                     <h1 className="story-legacy-heading"><span>El legado del maestro</span><strong>Augusto Ascencio</strong></h1>
                     <div className="story-legacy-ornament" aria-hidden="true">
@@ -247,7 +243,7 @@ export function StoryScrollExperience() {
                       <TypedStoryText text={`Por eso,${chapter.text.split(' Por eso,')[1]}`} reducedMotion={Boolean(prefersReducedMotion)} delay={1.05 + chapter.text.split(' Por eso,')[0].length * .006}/>
                     </div>
                   </> :
-                  <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={active <= 1 ? 1.05 : .16}/>
+                  <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={active <= 2 ? 1.05 : .16}/>
                   }
                 </motion.article>
             {active === 0 && (
@@ -292,7 +288,19 @@ export function StoryScrollExperience() {
               <Image src="/media/mascot-upside-down.png" width={1152} height={1390} sizes="(max-width: 900px) 180px, 330px" alt=""/>
             </motion.div>
           )}
-          {active > 1 && (
+          {active === 2 && (
+            <motion.div
+              className="story-third-mascot"
+              initial={{opacity: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : 120, scale: .94}}
+              animate={{opacity: 1, y: 0, scale: 1}}
+              exit={{opacity: 0, y: prefersReducedMotion ? 0 : 120, transition: {duration: prefersReducedMotion ? .01 : .7, ease: [.4, 0, .8, .2]}}}
+              transition={{duration: prefersReducedMotion ? 0 : .95, delay: prefersReducedMotion ? 0 : .45, ease: [.22, 1, .36, 1]}}
+              aria-label="Alpaca narrando entre las fotografías del taller y el globo de texto"
+            >
+              <Image src="/media/mascot-workshop-cheerful.png" width={1191} height={1320} sizes="(max-width: 900px) 150px, 30vw" alt=""/>
+            </motion.div>
+          )}
+          {active > 2 && (
             <motion.div
               className={`story-mascot ${isTravelling ? 'is-travelling' : 'is-narrating'}`}
               style={{x: guideX, y: guideY, rotate: guideRotate, opacity: guideOpacity}}

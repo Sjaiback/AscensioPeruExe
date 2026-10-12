@@ -36,15 +36,16 @@ func (a *App) hProductosList(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
-	codigo, _ := nextCode(db, "productos", "codigo_producto", "PRD-")
+	codigo, _ := nextProductCode(db)
 	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
+	colecciones, _ := opts(db, "SELECT nombre,nombre FROM producto_colecciones ORDER BY nombre")
 	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
 	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
 	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas WHERE codigo_materia IN ('ALPACA','BABY_ALPACA','MEZCLA','OTRO') ORDER BY codigo_materia")
 
 	data := map[string]any{
 		"Active": "/productos", "Nav": nav("/productos"),
-		"Codigo": codigo, "Familias": familias, "Unidades": unidades,
+		"Codigo": codigo, "Colecciones": colecciones, "Familias": familias, "Unidades": unidades,
 		"Responsables": responsables, "Materias": materias,
 		"Mode": "nuevo", "P": map[string]any{},
 		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
@@ -85,6 +86,18 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	if _, err = tx.Exec("LOCK TABLE productos IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		redirectMsg(w, r, "/productos/nuevo", "No se pudo preparar el registro", "danger")
+		return
+	}
+	codigo, err = nextProductCode(tx)
+	if err == nil {
+		err = resolveProductOptions(tx, f, codigo, true)
+	}
+	if err != nil {
+		redirectMsg(w, r, "/productos/nuevo", err.Error(), "danger")
+		return
+	}
 	_, err = tx.Exec(`INSERT INTO productos(codigo_producto,nombre_comercial,familia_codigo,coleccion_temporada,estado,unidad_inventario,sku_interno,fecha_alta,responsable_catalogo)
 		VALUES (?,?,NULLIF(?,''),?,?,?,NULLIF(?,''),COALESCE(NULLIF(?,'')::date,current_date),?)`,
 		codigo, f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
@@ -192,6 +205,7 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
+	colecciones, _ := opts(db, "SELECT nombre,nombre FROM producto_colecciones ORDER BY nombre")
 	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
 	responsables, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
 	materias, _ := qAll(db, "SELECT codigo_materia, nombre, unidad_base FROM materias_primas WHERE codigo_materia IN ('ALPACA','BABY_ALPACA','MEZCLA','OTRO') ORDER BY codigo_materia")
@@ -216,7 +230,7 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 
 	data := map[string]any{
 		"Active": "/productos", "Nav": nav("/productos"), "P": row,
-		"Familias": familias, "Unidades": unidades, "Responsables": responsables,
+		"Colecciones": colecciones, "Familias": familias, "Unidades": unidades, "Responsables": responsables,
 		"Materias": materias, "Comp": comp, "CompPrincipal": compPrincipal,
 		"Ficha": ficha, "Mode": "editar",
 	}
@@ -248,6 +262,14 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	if _, err = tx.Exec("LOCK TABLE productos IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		redirectMsg(w, r, "/productos/"+id+"/editar", "No se pudo preparar el registro", "danger")
+		return
+	}
+	if err = resolveProductOptions(tx, f, id, false); err != nil {
+		redirectMsg(w, r, "/productos/"+id+"/editar", err.Error(), "danger")
+		return
+	}
 	_, err = tx.Exec(`UPDATE productos SET nombre_comercial=?, familia_codigo=NULLIF(?,''), coleccion_temporada=?, estado=?, unidad_inventario=?, sku_interno=NULLIF(?,''), fecha_alta=COALESCE(NULLIF(?,'')::date,fecha_alta), responsable_catalogo=? WHERE codigo_producto=?`,
 		f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
 		f.Get("estado"), f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal, id)

@@ -63,7 +63,9 @@ CREATE TABLE trabajadores (
     tipo_vinculo TEXT,
     fecha_ingreso DATE,
     estado_actual TEXT NOT NULL CHECK (estado_actual IN ('TRABAJA','NO_TRABAJA')),
-    correo_canal_interno TEXT
+    correo_canal_interno TEXT,
+    sueldo_mensual NUMERIC(12,2) CHECK (sueldo_mensual >= 0),
+    moneda_sueldo TEXT NOT NULL DEFAULT 'PEN' CHECK (moneda_sueldo IN ('PEN','USD'))
 );
 
 CREATE TABLE trabajador_roles (

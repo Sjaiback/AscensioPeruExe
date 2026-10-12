@@ -1,0 +1,50 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
+  <h4 class="mb-0">Añadir permiso laboral</h4>
+  <a class="btn btn-outline-secondary" href="/trabajadores/{{ .Worker.codigo_trabajador }}">Volver a la ficha</a>
+</div>
+<div class="card">
+  <div class="card-header">{{ .Worker.codigo_trabajador }} · {{ .Worker.nombres }} {{ .Worker.apellidos }}</div>
+  <div class="card-body">
+    {{ if .FormError }}<div class="alert alert-danger" role="alert">{{ .FormError }}</div>{{ end }}
+    <form method="post" class="row g-3">
+      <div class="col-md-6">
+        <label for="tipo-permiso" class="form-label">Tipo de permiso</label>
+        <select id="tipo-permiso" name="tipo_permiso" class="form-select" required>
+          <option value="">Seleccionar tipo</option>
+          <option value="PERSONAL" {{ if eq .F.tipo_permiso "PERSONAL" }}selected{{ end }}>Personal</option>
+          <option value="SALUD" {{ if eq .F.tipo_permiso "SALUD" }}selected{{ end }}>Salud</option>
+          <option value="ESTUDIOS" {{ if eq .F.tipo_permiso "ESTUDIOS" }}selected{{ end }}>Estudios</option>
+          <option value="FAMILIAR" {{ if eq .F.tipo_permiso "FAMILIAR" }}selected{{ end }}>Familiar</option>
+          <option value="OTRO" {{ if eq .F.tipo_permiso "OTRO" }}selected{{ end }}>Otro</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label for="estado-permiso" class="form-label">Estado</label>
+        <select id="estado-permiso" name="estado" class="form-select" required>
+          <option value="SOLICITADO" {{ if eq .F.estado "SOLICITADO" }}selected{{ end }}>Solicitado</option>
+          <option value="APROBADO" {{ if eq .F.estado "APROBADO" }}selected{{ end }}>Aprobado</option>
+          <option value="RECHAZADO" {{ if eq .F.estado "RECHAZADO" }}selected{{ end }}>Rechazado</option>
+          <option value="CANCELADO" {{ if eq .F.estado "CANCELADO" }}selected{{ end }}>Cancelado</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label for="inicio-permiso" class="form-label">Fecha y hora de inicio</label>
+        <input id="inicio-permiso" name="fecha_inicio" type="datetime-local" class="form-control" value="{{ .F.fecha_inicio }}" required>
+      </div>
+      <div class="col-md-6">
+        <label for="fin-permiso" class="form-label">Fecha y hora de fin</label>
+        <input id="fin-permiso" name="fecha_fin" type="datetime-local" class="form-control" value="{{ .F.fecha_fin }}" required>
+      </div>
+      <div class="col-12">
+        <label for="motivo-permiso" class="form-label">Motivo (opcional)</label>
+        <textarea id="motivo-permiso" name="motivo" class="form-control" rows="3" maxlength="1000">{{ .F.motivo }}</textarea>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Guardar permiso</button>
+        <a class="btn btn-outline-secondary" href="/trabajadores/{{ .Worker.codigo_trabajador }}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}

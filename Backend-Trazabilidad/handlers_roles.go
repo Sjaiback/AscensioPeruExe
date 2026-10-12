@@ -103,6 +103,11 @@ func (a *App) hRolNuevoSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Responsabilidades clave (checkboxes)
+	if err := addRoleCatalogEntries(tx, f); err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/roles/nuevo", "No se pudieron guardar los elementos del rol: "+err.Error(), "danger")
+		return
+	}
 	resps := f["responsabilidades"]
 	for _, rid := range resps {
 		if rid == "" {
@@ -258,6 +263,11 @@ func (a *App) hRolEditSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// reemplazar responsabilidades
+	if err := addRoleCatalogEntries(tx, f); err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/roles/"+id+"/editar", "No se pudieron guardar los elementos del rol: "+err.Error(), "danger")
+		return
+	}
 	tx.Exec(`DELETE FROM rol_responsabilidades WHERE codigo_rol=?`, id)
 	for _, rid := range f["responsabilidades"] {
 		if rid == "" {

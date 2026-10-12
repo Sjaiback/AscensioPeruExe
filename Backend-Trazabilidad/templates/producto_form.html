@@ -12,21 +12,29 @@
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label fw-semibold">Código (autogenerado)</label>
-            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
+            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
           </div>
           <div class="col-md-8">
             <label class="form-label">Nombre comercial *</label>
             <input type="text" name="nombre_comercial" value="{{ if eq .Mode "editar" }}{{ .P.nombre_comercial }}{{ end }}" class="form-control" required>
           </div>
           <div class="col-md-4">
-            <label class="form-label">Familia</label>
-            <select name="familia_codigo" class="form-select">
+            <label class="form-label">Categoría</label>
+            <div class="input-group">
+            <select id="producto-categoria" name="familia_codigo" class="form-select" aria-label="Categoría">
               <option value="">-- Seleccionar --</option>
               {{ $fc := .P.familia_codigo }}
               {{ range .Familias }}
                 <option value="{{ .Value }}" {{ if eq .Value $fc }}selected{{ end }}>{{ .Label }}</option>
               {{ end }}
             </select>
+            <button type="button" class="btn btn-outline-primary" data-option-target="nueva-categoria" aria-label="Añadir categoría" aria-controls="nueva-categoria" aria-expanded="false">+</button>
+            </div>
+            <fieldset id="nueva-categoria" class="mt-2" hidden disabled>
+              <label class="form-label" for="nombre-nueva-categoria">Nueva categoría</label>
+              <input id="nombre-nueva-categoria" name="nueva_categoria" class="form-control" maxlength="100" required placeholder="Ej. Guantes">
+              <div class="form-text">Se añade y se selecciona al guardar el producto.</div>
+            </fieldset>
           </div>
           <div class="col-md-4">
             <label class="form-label">Unidad inventario *</label>
@@ -49,11 +57,24 @@
           </div>
           <div class="col-md-6">
             <label class="form-label">Colección / Temporada</label>
-            <input type="text" name="coleccion_temporada" value="{{ if eq .Mode "editar" }}{{ .P.coleccion_temporada }}{{ end }}" class="form-control">
+            <div class="input-group">
+              <select name="coleccion_temporada" class="form-select" aria-label="Colección / Temporada">
+                <option value="">Sin definir</option>
+                {{ $ct := strval .P.coleccion_temporada }}
+                {{ range .Colecciones }}<option value="{{ .Value }}" {{ if eq .Value $ct }}selected{{ end }}>{{ .Label }}</option>{{ end }}
+              </select>
+              <button type="button" class="btn btn-outline-primary" data-option-target="nueva-coleccion" aria-label="Añadir colección" aria-controls="nueva-coleccion" aria-expanded="false">+</button>
+            </div>
+            <fieldset id="nueva-coleccion" class="mt-2" hidden disabled>
+              <label class="form-label" for="nombre-nueva-coleccion">Nueva colección</label>
+              <input id="nombre-nueva-coleccion" name="nueva_coleccion" class="form-control" maxlength="100" required placeholder="Ej. Andes 2027">
+              <div class="form-text">Se añade y se selecciona al guardar el producto.</div>
+            </fieldset>
           </div>
           <div class="col-md-6">
             <label class="form-label">SKU interno</label>
-            <input type="text" name="sku_interno" value="{{ if eq .Mode "editar" }}{{ .P.sku_interno }}{{ end }}" class="form-control">
+            <input type="text" name="sku_interno" value="{{ if eq .Mode "editar" }}{{ if strval .P.sku_interno }}{{ .P.sku_interno }}{{ else }}{{ .P.codigo_producto }}{{ end }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
+            <div class="form-text">Hereda el código automático. Si el producto ya tiene un SKU propio, se conserva.</div>
           </div>
           <div class="col-md-6">
             <label class="form-label">Fecha de alta</label>
@@ -149,5 +170,15 @@
 <script src="/assets/composition-editor.js"></script>
 <script>
 YarnComposition.mount(document.getElementById('yarn-composition-editor'), JSON.parse({{ .YarnCatalogJSON }}), JSON.parse({{ .YarnRecipeJSON }}));
+document.querySelectorAll('[data-option-target]').forEach(button => {
+  button.addEventListener('click', () => {
+    const fieldset=document.getElementById(button.dataset.optionTarget);
+    const open=fieldset.hidden;
+    fieldset.hidden=!open;
+    fieldset.disabled=!open;
+    button.setAttribute('aria-expanded',String(open));
+    if(open) fieldset.querySelector('input').focus();
+  });
+});
 </script>
 {{ end }}

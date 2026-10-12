@@ -6,10 +6,12 @@
 
 <div class="card">
   <div class="card-body">
+  {{ if .FormError }}<div class="alert alert-danger" role="alert">{{ .FormError }}</div>{{ end }}
   <form method="post" class="row g-3">
     <div class="col-md-3">
       <label class="form-label fw-semibold">Código (autogenerado)</label>
       <input type="text" name="codigo" value="{{ .T.Codigo }}" class="form-control" readonly>
+      <div class="form-text">Se asigna automáticamente al guardar.</div>
     </div>
     <div class="col-md-4 col-lg-3">
       <label class="form-label">Nombres</label>
@@ -41,28 +43,39 @@
     </div>
     <div class="col-md-6">
       <label class="form-label">Correo canal interno</label>
-      <input type="text" name="correo_canal_interno" value="{{ .T.CorreoCanalInterno }}" class="form-control">
+      <input type="email" name="correo_canal_interno" value="{{ .T.CorreoCanalInterno }}" class="form-control">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="sueldo-mensual">Sueldo mensual acordado</label>
+      <input id="sueldo-mensual" type="number" name="sueldo_mensual" value="{{ .T.SueldoMensual }}" min="0" max="9999999999.99" step="0.01" class="form-control" placeholder="Ej. 1800.00">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="moneda-sueldo">Moneda del sueldo</label>
+      <select id="moneda-sueldo" name="moneda_sueldo" class="form-select">
+        <option value="PEN" {{ if eq .T.MonedaSueldo "PEN" }}selected{{ end }}>Soles (PEN)</option>
+        <option value="USD" {{ if eq .T.MonedaSueldo "USD" }}selected{{ end }}>Dólares (USD)</option>
+      </select>
     </div>
     <div class="col-12"><hr></div>
-    <div class="col-md-5">
+    <div class="col-md-6">
       <label class="form-label fw-semibold">Cargo asignado</label>
-      <select name="cargo" class="form-select">
+      <select name="cargo" id="cargo" class="form-select">
         <option value="">-- Seleccionar cargo --</option>
         {{ range .Cargos }}
           <option value="{{ .Value }}" {{ if eq .Value $.T.Cargo }}selected{{ end }}>{{ .Label }}</option>
         {{ end }}
+        <option value="__nuevo__" {{ if eq .T.Cargo "__nuevo__" }}selected{{ end }}>+ Registrar un nuevo cargo</option>
       </select>
-      <div class="form-text">Los roles del cargo se muestran abajo.</div>
+      <fieldset id="nuevo-cargo" class="mt-3" hidden disabled>
+        <label class="form-label" for="nombre-cargo">Nombre del nuevo cargo</label>
+        <input id="nombre-cargo" name="nuevo_cargo" value="{{ .T.NuevoCargo }}" class="form-control" maxlength="150" required placeholder="Ej. Diseñador textil">
+      </fieldset>
     </div>
-    <div class="col-md-7">
-      <label class="form-label fw-semibold">Rol (para la asignación principal)</label>
-      <select name="rol" class="form-select">
-        <option value="">-- (usar cargo seleccionado) --</option>
-        {{ if .RolesOpc }}
-        {{ range .RolesOpc }}
-          <option value="{{ .Value }}" {{ if eq .Value $.T.Rol }}selected{{ end }}>{{ .Label }}</option>
-        {{ end }}
-        {{ end }}
+    <div class="col-md-6">
+      <label class="form-label" for="area">Área de trabajo</label>
+      <select id="area" name="area" class="form-select">
+        <option value="">-- Seleccionar área --</option>
+        {{ range .Areas }}<option value="{{ .Value }}" {{ if eq .Value $.T.Area }}selected{{ end }}>{{ .Label }}</option>{{ end }}
       </select>
     </div>
     <div class="col-12 d-flex gap-2">
@@ -77,13 +90,16 @@
   </div>
 </div>
 
-{{ if and (eq .Mode "editar") .RolesOpc }}
-<div class="card mt-4">
-  <div class="card-header">Asignación de rol principal</div>
-  <div class="card-body text-muted small">
-    Al guardar, la asignación principal del trabajador quedará ligada al rol elegido arriba.
-    Los demás registros de <code>trabajador_roles</code> se mantienen.
-  </div>
-</div>
-{{ end }}
+<script>
+(() => {
+  const cargo=document.getElementById('cargo'), area=document.getElementById('area'), nuevo=document.getElementById('nuevo-cargo');
+  function update() {
+    const isNew=cargo.value==='__nuevo__';
+    nuevo.hidden=!isNew; nuevo.disabled=!isNew; area.required=isNew;
+  }
+  cargo.addEventListener('change',update);
+  area.addEventListener('change',update);
+  update();
+})();
+</script>
 {{ end }}

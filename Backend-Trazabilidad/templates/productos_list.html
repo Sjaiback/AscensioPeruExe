@@ -8,7 +8,7 @@
   <div class="card-body py-2">
   <form method="get" class="row g-2 align-items-center">
     <div class="col-md-8">
-      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, nombre, SKU o familia...">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, nombre, SKU o categoría...">
     </div>
     <div class="col-md-4 d-flex gap-2">
       <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
@@ -21,7 +21,7 @@
 <div class="card">
   <div class="table-responsive">
   <table class="table table-hover mb-0">
-    <thead><tr><th>Código</th><th>Nombre comercial</th><th>Familia</th><th>Unidad</th><th>SKU</th><th>Estado</th><th></th></tr></thead>
+    <thead><tr><th>Código</th><th>Nombre comercial</th><th>Categoría</th><th>Unidad</th><th>SKU</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {{ range .Rows }}
       <tr>

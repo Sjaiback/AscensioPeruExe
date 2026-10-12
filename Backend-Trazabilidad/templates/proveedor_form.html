@@ -59,22 +59,14 @@
             </select>
           </div>
           <div class="col-md-3">
-            <label class="form-label">Nivel de Criticidad</label>
-            <select name="nivel_criticidad" class="form-select">
+            <label class="form-label">Nivel de Dependencia</label>
+            <select name="nivel_dependencia" class="form-select">
               <option value="">-- Seleccionar --</option>
               {{ $nc := strval .P.nivel_criticidad }}
               <option value="ALTO" {{ if eq $nc "ALTO" }}selected{{ end }}>Alto</option>
               <option value="MEDIO" {{ if eq $nc "MEDIO" }}selected{{ end }}>Medio</option>
               <option value="BAJO" {{ if eq $nc "BAJO" }}selected{{ end }}>Bajo</option>
             </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label">Plazo Entrega (días)</label>
-            <input type="number" name="plazo_entrega_dias" value="{{ if eq .Mode "editar" }}{{ .P.plazo_entrega_dias }}{{ end }}" class="form-control" min="0">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Condiciones de Compra</label>
-            <input type="text" name="condiciones_compra" value="{{ if eq .Mode "editar" }}{{ .P.condiciones_compra }}{{ end }}" class="form-control">
           </div>
           <div class="col-md-12">
             <label class="form-label">Observaciones (opcional)</label>

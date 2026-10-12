@@ -34,49 +34,11 @@ func (a *App) hComprasList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) hCompraNuevoForm(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	codigo, _ := nextCode(db, "compras", "codigo_compra", "COM-")
-	proveedores, _ := opts(db, "SELECT codigo_proveedor, razon_social_nombres FROM proveedores ORDER BY razon_social_nombres")
-	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
-	R := map[string]any{"estado": "PENDIENTE", "moneda_codigo": "USD"}
-	data := map[string]any{
-		"Active": "/compras", "Nav": nav("/compras"),
-		"Codigo": codigo, "Proveedores": proveedores, "Monedas": monedas,
-		"Mode": "nuevo", "R": R,
-	}
-	a.render(w, r, "compra_form", data)
+	a.renderPurchaseItemsForm(w, r, "nuevo", map[string]any{"estado": "PENDIENTE", "moneda_codigo": "USD"}, nil, "")
 }
 
 func (a *App) hCompraNuevoSave(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	if err := r.ParseForm(); err != nil {
-		redirectMsg(w, r, "/compras", "Error de formulario", "danger")
-		return
-	}
-	f := r.PostForm
-	codigo := f.Get("codigo_compra")
-	if codigo == "" {
-		codigo, _ = nextCode(db, "compras", "codigo_compra", "COM-")
-	}
-	moneda := f.Get("moneda_codigo")
-	var monedaVal any
-	if moneda == "" {
-		monedaVal = nil
-	} else {
-		monedaVal = moneda
-	}
-	estado := f.Get("estado")
-	if estado == "" {
-		estado = "PENDIENTE"
-	}
-	_, err := db.Exec(`INSERT INTO compras(codigo_compra,codigo_proveedor,fecha_compra,moneda_codigo,estado,observaciones)
-		VALUES (?,?,?,?,?,?)`,
-		codigo, f.Get("codigo_proveedor"), f.Get("fecha_compra"), monedaVal, estado, f.Get("observaciones"))
-	if err != nil {
-		redirectMsg(w, r, "/compras/nuevo", "Error al guardar compra: "+err.Error(), "danger")
-		return
-	}
-	redirectMsg(w, r, "/compras/"+codigo, "Compra creada correctamente", "success")
+	a.savePurchaseItemsForm(w, r, true)
 }
 
 func (a *App) hCompraDetail(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +79,9 @@ func (a *App) hCompraDetail(w http.ResponseWriter, r *http.Request) {
 		"Active": "/compras", "Nav": nav("/compras"), "R": row,
 		"Abastecimientos": abastecimientos, "Pagos": pagos,
 	}
+	data["Articulos"], _ = qAll(db, `SELECT categoria,descripcion,cantidad,unidad_codigo,precio_unitario,cantidad*precio_unitario AS subtotal FROM compra_articulos_detalle WHERE codigo_compra=? ORDER BY id`, id)
+	data["Hilos"], _, _ = a.compraMaterials(id)
+	data["Resumen"], _ = qOne(db, `SELECT COALESCE(SUM(subtotal),0) AS total,COUNT(*) FILTER(WHERE subtotal IS NULL) AS sin_precio FROM (SELECT cantidad*precio_unitario AS subtotal FROM compra_articulos_detalle WHERE codigo_compra=? UNION ALL SELECT cantidad_kg*precio_kg FROM compra_materias_detalle WHERE codigo_compra=?) items`, id, id)
 	a.render(w, r, "compra_detail", data)
 }
 
@@ -128,64 +93,20 @@ func (a *App) hCompraEditForm(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/compras", "Compra no encontrada", "danger")
 		return
 	}
-	proveedores, _ := opts(db, "SELECT codigo_proveedor, razon_social_nombres FROM proveedores ORDER BY razon_social_nombres")
-	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
-	data := map[string]any{
-		"Active": "/compras", "Nav": nav("/compras"),
-		"Proveedores": proveedores, "Monedas": monedas, "Mode": "editar", "R": row,
+	items, err := qAll(db, "SELECT categoria,descripcion,cantidad,unidad_codigo,precio_unitario FROM compra_articulos_detalle WHERE codigo_compra=? ORDER BY id", id)
+	if err != nil {
+		http.Error(w, "No se pudieron cargar los artículos", 500)
+		return
 	}
-	a.render(w, r, "compra_form", data)
+	lines := []purchaseItem{}
+	for _, item := range items {
+		lines = append(lines, purchaseItem{Categoria: strVal(item["categoria"]), Descripcion: strVal(item["descripcion"]), Cantidad: strVal(item["cantidad"]), Unidad: strVal(item["unidad_codigo"]), Precio: strVal(item["precio_unitario"])})
+	}
+	a.renderPurchaseItemsForm(w, r, "editar", row, lines, "")
 }
 
 func (a *App) hCompraEditSave(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	id := r.PathValue("id")
-	if err := r.ParseForm(); err != nil {
-		redirectMsg(w, r, "/compras", "Error de formulario", "danger")
-		return
-	}
-	f := r.PostForm
-	moneda := f.Get("moneda_codigo")
-	var monedaVal any
-	if moneda == "" {
-		monedaVal = nil
-	} else {
-		monedaVal = moneda
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		redirectMsg(w,r,"/compras","No se pudo abrir la actualización","danger")
-		return
-	}
-	defer tx.Rollback()
-	var provider, currency string
-	if err := tx.QueryRow(`SELECT codigo_proveedor,COALESCE(moneda_codigo,'') FROM compras WHERE codigo_compra=? FOR UPDATE`, id).Scan(&provider,&currency); err != nil {
-		redirectMsg(w,r,"/compras","Compra no encontrada","danger")
-		return
-	}
-	var locked int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM compra_materias_detalle WHERE codigo_compra=?`, id).Scan(&locked); err != nil {
-		redirectMsg(w, r, "/compras/"+id+"/editar", "No se pudo verificar el detalle de compra", "danger")
-		return
-	}
-	if locked > 0 {
-		if provider != f.Get("codigo_proveedor") || currency != moneda {
-			redirectMsg(w,r,"/compras/"+id+"/editar","No cambies proveedor o moneda después de añadir hilos; registra una compra separada.","danger")
-			return
-		}
-	}
-	_, err = tx.Exec(`UPDATE compras SET codigo_proveedor=?, fecha_compra=?, moneda_codigo=?, estado=?, observaciones=?
-		WHERE codigo_compra=?`,
-		f.Get("codigo_proveedor"), f.Get("fecha_compra"), monedaVal, f.Get("estado"), f.Get("observaciones"), id)
-	if err != nil {
-		redirectMsg(w, r, "/compras/"+id+"/editar", "Error: "+err.Error(), "danger")
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		redirectMsg(w,r,"/compras/"+id+"/editar","No se pudo confirmar la actualización","danger")
-		return
-	}
-	redirectMsg(w, r, "/compras/"+id, "Compra actualizada", "success")
+	a.savePurchaseItemsForm(w, r, false)
 }
 
 func (a *App) hCompraDelete(w http.ResponseWriter, r *http.Request) {

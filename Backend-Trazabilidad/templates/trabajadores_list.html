@@ -21,7 +21,7 @@
 <div class="card">
   <div class="table-responsive">
   <table class="table table-hover mb-0">
-    <thead><tr><th>Código</th><th>Nombre</th><th>Apellidos</th><th>Cargo</th><th>Vínculo</th><th>Estado</th><th></th></tr></thead>
+    <thead><tr><th>Código</th><th>Nombre</th><th>Apellidos</th><th>Cargo</th><th>Vínculo</th><th>Sueldo mensual</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {{ range .Rows }}
       <tr>
@@ -30,13 +30,14 @@
         <td>{{ .apellidos }}</td>
         <td>{{ .cargo }}</td>
         <td>{{ .tipo_vinculo }}</td>
+        <td>{{ if ne (strval .sueldo_mensual) "" }}{{ .moneda_sueldo }} {{ .sueldo_mensual }}{{ else }}<span class="text-muted">Sin registrar</span>{{ end }}</td>
         <td><span class="{{ statusBG .estado_actual }}">{{ .estado_actual }}</span></td>
         <td class="text-end">
           <a class="btn btn-sm btn-outline-primary" href="/trabajadores/{{ .codigo_trabajador }}">Abrir</a>
         </td>
       </tr>
     {{ else }}
-      <tr><td colspan="7" class="text-center text-muted py-4">No se encontraron trabajadores</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron trabajadores</td></tr>
     {{ end }}
     </tbody>
   </table>

@@ -61,7 +61,7 @@ func validateClientForm(f url.Values) error {
 		if f.Get("tipo_documento")=="DNI" && !regexp.MustCompile(`^[0-9]{8}$`).MatchString(f.Get("documento_numero")) { return fmt.Errorf("El DNI debe tener 8 dígitos.") }
 		f.Set("tipo_cliente","CONSUMIDOR")
 		f.Set("contacto_nombre",f.Get("nombres")+" "+f.Get("apellidos"))
-		for _,key:=range []string{"razon_social","nombre_comercial","ruc_tax_id","condicion_pago","incoterm_habitual","requisitos_particulares"} { f.Set(key,"") }
+		for _,key:=range []string{"razon_social","nombre_comercial","ruc_tax_id","condicion_pago","incoterm_habitual","requisitos_particulares","responsable_comercial_interno"} { f.Set(key,"") }
 	} else {
 		if f.Get("mercado_pais_destino")=="" { return fmt.Errorf("Selecciona el país de la empresa.") }
 		if f.Get("razon_social")=="" || f.Get("ruc_tax_id")=="" || f.Get("contacto_nombre")=="" { return fmt.Errorf("La empresa necesita razón social, RUC/Tax ID y nombre del contacto comercial.") }

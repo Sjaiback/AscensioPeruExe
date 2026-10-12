@@ -7,7 +7,7 @@
   </div>
 </div>
 
-<p class="text-muted">Completa la informaciÃ³n comercial y adjunta las fotos. Esto crearÃ¡ o actualizarÃ¡ la prenda en la tienda online (<code>products</code>).</p>
+<p class="text-muted">Completa la información comercial y adjunta las fotos. Esto creará o actualizará la prenda en la tienda online (<code>products</code>).</p>
 
 <form method="post" action="/productos/{{ .Codigo }}/publicar" enctype="multipart/form-data" class="row g-3">
   <div class="col-md-8">
@@ -24,7 +24,7 @@
             <input type="text" name="slug" value="{{ .Slug }}" class="form-control" required>
           </div>
           <div class="col-md-4">
-            <label class="form-label">CategorÃ­a</label>
+            <label class="form-label">Categoría</label>
             <input type="text" name="category" value="{{ .Categoria }}" class="form-control">
           </div>
           <div class="col-md-4">
@@ -36,13 +36,13 @@
             <input type="number" name="stock" value="20" min="0" class="form-control">
           </div>
           <div class="col-md-6">
-            <label class="form-label">PaÃ­ses disponibles (ISO, separados por coma)</label>
+            <label class="form-label">Países disponibles (ISO, separados por coma)</label>
             <input type="text" name="countries" value="PE,US,ES,CL" class="form-control">
           </div>
           <div class="col-md-6">
             <label class="form-label">Visibilidad</label>
             <select name="visibility" class="form-select">
-              <option value="public">PÃºblico</option>
+              <option value="public">Público</option>
               <option value="authenticated">Solo clientes registrados</option>
             </select>
           </div>
@@ -51,43 +51,43 @@
             <input type="text" name="sku" value="{{ .Sku }}" class="form-control">
           </div>
           <div class="col-md-3">
-            <label class="form-label">CÃ³digo HS</label>
+            <label class="form-label">Código HS</label>
             <input type="text" name="hs_code" value="" class="form-control">
           </div>
           <div class="col-md-3">
-            <label class="form-label">PaÃ­s de origen</label>
+            <label class="form-label">País de origen</label>
             <input type="text" name="origin_country" value="PE" maxlength="2" class="form-control">
           </div>
           <div class="col-md-3">
-            <label class="form-label">Mol. mÃ­n. pedido</label>
+            <label class="form-label">Mol. mín. pedido</label>
             <input type="number" name="minimum_order_qty" value="1" min="1" class="form-control">
           </div>
           <div class="col-12">
-            <label class="form-label">DescripciÃ³n / resumen para la tienda</label>
+            <label class="form-label">Descripción / resumen para la tienda</label>
             <textarea name="summary" class="form-control" rows="3">{{ .Nombre }}. {{ .Composicion }}</textarea>
           </div>
           <div class="col-12 form-check form-switch">
             <input class="form-check-input" type="checkbox" name="featured" id="pub-featured" value="on">
-            <label class="form-check-label" for="pub-featured">Destacado en la tienda (selecciÃ³n de la casa)</label>
+            <label class="form-check-label" for="pub-featured">Destacado en la tienda (selección de la casa)</label>
           </div>
           <div class="col-12 form-check form-switch">
             <input class="form-check-input" type="checkbox" name="export_enabled" id="pub-export" value="on">
-            <label class="form-check-label" for="pub-export">Habilitado para exportaciÃ³n</label>
+            <label class="form-check-label" for="pub-export">Habilitado para exportación</label>
           </div>
         </div>
       </div>
     </div>
 
     <div class="card mt-3">
-      <div class="card-header">ComposiciÃ³n y ficha tÃ©cnica (prellenado desde el CRM)</div>
+      <div class="card-header">Composición y ficha técnica (prellenado desde el CRM)</div>
       <div class="card-body">
         <div class="row g-3">
           <div class="col-md-6">
-            <label class="form-label">Fibra / composiciÃ³n</label>
+            <label class="form-label">Fibra / composición</label>
             <input type="text" name="fiber" value="{{ .Fibra }}" class="form-control">
           </div>
           <div class="col-md-6">
-            <label class="form-label">ComposiciÃ³n detallada</label>
+            <label class="form-label">Composición detallada</label>
             <input type="text" name="composition" value="{{ .Composicion }}" class="form-control">
           </div>
           <div class="col-md-4">
@@ -96,7 +96,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label">Tallas</label>
-            <input type="text" name="sizes" value="" class="form-control" placeholder="S,M,L,Ãšnica">
+            <input type="text" name="sizes" value="" class="form-control" placeholder="S,M,L,Única">
           </div>
           <div class="col-md-4">
             <label class="form-label">Dimensiones</label>
@@ -107,7 +107,7 @@
             <input type="number" name="weight_grams" value="{{ strval .Ficha.peso_referencial }}" min="0" class="form-control">
           </div>
           <div class="col-md-4">
-            <label class="form-label">Lead time (dÃ­as)</label>
+            <label class="form-label">Lead time (días)</label>
             <input type="number" name="lead_time_days" value="0" min="0" class="form-control">
           </div>
           <div class="col-12">
@@ -132,13 +132,13 @@
       </div>
     </div>
     <div class="card mt-3">
-      <div class="card-header">Ãšltima publicaciÃ³n</div>
+      <div class="card-header">Última publicación</div>
       <div class="card-body small">
         {{ if .PrevSlug }}
           <div>Slug: <code>{{ .PrevSlug }}</code></div>
           <div>Estado: <strong>{{ .PrevEstado }}</strong></div>
         {{ else }}
-          <span class="text-muted">Esta prenda aÃºn no se ha publicado en la tienda.</span>
+          <span class="text-muted">Esta prenda aún no se ha publicado en la tienda.</span>
         {{ end }}
       </div>
     </div>

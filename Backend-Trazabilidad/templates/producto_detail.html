@@ -30,11 +30,11 @@
     <div class="card">
       <div class="card-body">
         <div class="row g-3">
-          <div class="col-md-3"><strong>Familia:</strong> {{ .P.familia_nombre }}</div>
+          <div class="col-md-3"><strong>Categoría:</strong> {{ .P.familia_nombre }}</div>
           <div class="col-md-3"><strong>Estado:</strong> <span class="{{ statusBG .P.estado }}">{{ .P.estado }}</span></div>
           <div class="col-md-3"><strong>Unidad inventario:</strong> {{ .P.unidad_nombre }}</div>
           <div class="col-md-3"><strong>SKU:</strong> {{ .P.sku_interno }}</div>
-          <div class="col-md-3"><strong>Colección:</strong> {{ .P.coleccion_temporada }}</div>
+          <div class="col-md-3"><strong>Colección:</strong> {{ if strval .P.coleccion_temporada }}{{ .P.coleccion_temporada }}{{ else }}Sin definir{{ end }}</div>
           <div class="col-md-3"><strong>Fecha alta:</strong> {{ datef .P.fecha_alta }}</div>
           <div class="col-md-3"><strong>Responsable:</strong> {{ .P.responsable_nombre }}</div>
           <div class="col-md-3"><strong>En la web:</strong>

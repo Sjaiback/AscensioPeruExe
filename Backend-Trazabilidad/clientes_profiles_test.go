@@ -29,6 +29,15 @@ func TestClientProfilesValidation(t *testing.T) {
     if validateClientForm(f) == nil { t.Fatal("Correo inválido aceptado") }
 }
 
+func TestB2CDoesNotKeepInternalOwner(t *testing.T) {
+    f := url.Values{"perfil_cliente":{"B2C"}, "estado":{"ACTIVO"}, "correo":{"ana@example.invalid"}, "nombres":{"Ana"}, "apellidos":{"Ascencio"}, "responsable_comercial_interno":{"TRAB-001"}}
+    if err := validateClientForm(f); err != nil { t.Fatal(err) }
+    if f.Get("responsable_comercial_interno") != "" { t.Fatal("B2C retained an internal owner") }
+    f = url.Values{"perfil_cliente":{"B2B"}, "estado":{"ACTIVO"}, "correo":{"ana@example.invalid"}, "razon_social":{"Empresa"}, "ruc_tax_id":{"TEST-123"}, "contacto_nombre":{"Ana"}, "tipo_cliente":{"EMPRESA"}, "mercado_pais_destino":{"US"}, "responsable_comercial_interno":{"TRAB-001"}}
+    if err := validateClientForm(f); err != nil { t.Fatal(err) }
+    if f.Get("responsable_comercial_interno") != "TRAB-001" { t.Fatal("B2B lost its internal owner") }
+}
+
 // Uses a dedicated, temporary schema, never alters real customer records.
 func TestClientProfilesMigration(t *testing.T) {
     dsn := os.Getenv("ERP_TEST_DSN")

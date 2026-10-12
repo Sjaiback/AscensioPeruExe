@@ -167,6 +167,9 @@ func statusBadge(v any) string {
 
 // migrate crea tablas nuevas si no existen (no rompe BDD existente).
 func (a *App) migrate() error {
+ if _,err:=a.db.Exec(purchaseItemsDDL);err!=nil{return err}
+ if err:=a.migrateProductCategories();err!=nil{return err}
+ if _,err:=a.db.Exec(workerSalaryDDL);err!=nil{return err}
 	if err := a.migrateClientProfiles(); err != nil {
 		return err
 	}

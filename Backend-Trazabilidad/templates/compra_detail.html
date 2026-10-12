@@ -11,6 +11,11 @@
   </div>
 </div>
 
+<div class="card mb-3"><div class="card-header">Artículos de la compra</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Categoría</th><th>Artículo</th><th>Cantidad</th><th>Unidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody>
+{{ range .Articulos }}<tr><td>{{ .categoria }}</td><td>{{ .descripcion }}</td><td>{{ .cantidad }}</td><td>{{ .unidad_codigo }}</td><td>{{ money .precio_unitario }}</td><td>{{ money .subtotal }}</td></tr>{{ end }}
+{{ range .Hilos }}<tr><td>Hilos</td><td>{{ .nombre }} · {{ .medida_original }}</td><td>{{ .cantidad_kg }}</td><td>KG</td><td>{{ if .precio_kg }}{{ money .precio_kg }}{{ else }}—{{ end }}</td><td>{{ if .subtotal }}{{ money .subtotal }}{{ else }}—{{ end }}</td></tr>{{ end }}
+{{ if and (not .Articulos) (not .Hilos) }}<tr><td colspan="6" class="text-center text-muted">Sin artículos registrados. Usa Editar para añadirlos.</td></tr>{{ end }}
+</tbody></table></div><div class="card-footer text-end">{{ .R.moneda_codigo }} · Total de artículos: <strong>{{ money .Resumen.total }}</strong>{{ if .Resumen.sin_precio }} <span class="text-muted">(puede haber hilos sin precio; total solo de importes conocidos)</span>{{ end }}</div></div>
 <div class="row g-3">
   <div class="col-lg-5">
     <div class="card">

@@ -200,7 +200,7 @@ func (a *App) hPedidoDetail(w http.ResponseWriter, r *http.Request) {
 		FROM despachos ds
 		LEFT JOIN paises pa ON pa.codigo_iso2=ds.pais_destino
 		LEFT JOIN trabajadores t ON t.codigo_trabajador=ds.responsable_cierre
-		WHERE ds.codigo_pedido=? ORDER BY COALESCE(ds.fecha_despacho,'') DESC`, id)
+		WHERE ds.codigo_pedido=? ORDER BY ds.fecha_despacho DESC NULLS LAST`, id)
 	pagos, _ := qAll(db, `SELECT ap.id_aplicacion, ap.codigo_pago, ap.monto_aplicado, ap.fecha,
 		COALESCE(t.nombres||' '||t.apellidos,'') AS conciliado_nombre,
 		COALESCE(cp.serie,'') AS serie, COALESCE(cp.numero,'') AS numero, cp.tipo_documento,

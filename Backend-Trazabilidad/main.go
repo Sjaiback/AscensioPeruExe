@@ -47,6 +47,8 @@ func main() {
 	mux.HandleFunc("GET /trabajadores/{id}/editar", app.hTrabajadorEditForm)
 	mux.HandleFunc("POST /trabajadores/{id}/editar", app.hTrabajadorEditSave)
 	mux.HandleFunc("POST /trabajadores/{id}/eliminar", app.hTrabajadorDelete)
+	mux.HandleFunc("GET /trabajadores/{id}/permisos/nuevo", app.hWorkerPermissionForm)
+	mux.HandleFunc("POST /trabajadores/{id}/permisos/nuevo", app.hWorkerPermissionSave)
 
 	// ── Roles ──
 	mux.HandleFunc("GET /roles", app.hRolesList)

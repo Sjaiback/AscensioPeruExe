@@ -2,14 +2,14 @@ package main
 
 import (
 	"net/http"
-	"net/url"
+	"time"
 )
 
 func (a *App) hTrabajadoresList(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	buscar := r.URL.Query().Get("buscar")
 	sqlStr := `SELECT t.codigo_trabajador, t.nombres, t.apellidos, t.tipo_vinculo,
-		t.fecha_ingreso, t.estado_actual, t.correo_canal_interno,
+		t.fecha_ingreso, t.estado_actual, t.correo_canal_interno,t.sueldo_mensual,t.moneda_sueldo,
 		COALESCE(c.nombre,'') AS cargo
 		FROM trabajadores t
 		LEFT JOIN trabajador_roles tr ON tr.codigo_trabajador=t.codigo_trabajador AND tr.es_principal=1 AND tr.fecha_hasta IS NULL
@@ -47,23 +47,12 @@ func lowerStr(s string) string {
 
 // hTrabajadorNuevoForm muestra el formulario con código autogenerado y selección de cargo.
 func (a *App) hTrabajadorNuevoForm(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	codigo, err := nextCode(db, "trabajadores", "codigo_trabajador", "TR-")
+	codigo, err := workerNextCode(a.db, "trabajadores", "codigo_trabajador", "TR-")
 	if err != nil {
-		http.Error(w, err.Error(), 500)
+		http.Error(w, "No se pudo generar el código", 500)
 		return
 	}
-	cargos, err := opts(db, "SELECT codigo_cargo, nombre FROM cargos ORDER BY nombre")
-	if err != nil {
-		http.Error(w, err.Error(), 500)
-		return
-	}
-	data := map[string]any{
-		"Active": "/trabajadores", "Nav": nav("/trabajadores"),
-		"Codigo": codigo, "Cargos": cargos, "Mode": "nuevo",
-		"T": trabajador{},
-	}
-	a.render(w, r, "trabajador_form", data)
+	a.renderWorkerForm(w, r, trabajador{Codigo: codigo, TipoVinculo: "PLANILLA", EstadoActual: "TRABAJA", FechaIngreso: time.Now().Format("2006-01-02"), MonedaSueldo: "PEN"}, "nuevo", "")
 }
 
 type trabajador struct {
@@ -76,79 +65,14 @@ type trabajador struct {
 	CorreoCanalInterno string
 	Cargo              string
 	Rol                string
+	Area               string
+	NuevoCargo         string
+	SueldoMensual      string
+	MonedaSueldo       string
 }
 
 // hTrabajadorNuevoSave crea el trabajador y lo asigna al cargo/rol elegido.
-func (a *App) hTrabajadorNuevoSave(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	if err := r.ParseForm(); err != nil {
-		redirectMsg(w, r, "/trabajadores", "Error leyendo el formulario", "danger")
-		return
-	}
-	f := r.PostForm
-
-	codigo := f.Get("codigo")
-	if codigo == "" {
-		codigo, _ = nextCode(db, "trabajadores", "codigo_trabajador", "TR-")
-	}
-	estado := f.Get("estado_actual")
-	if estado == "" {
-		estado = "TRABAJA"
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		redirectMsg(w, r, "/trabajadores", "Error: "+err.Error(), "danger")
-		return
-	}
-	_, err = tx.Exec(`INSERT INTO trabajadores(codigo_trabajador, nombres, apellidos, tipo_vinculo, fecha_ingreso, estado_actual, correo_canal_interno)
-		VALUES (?,?,?,?,?,?,?)`,
-		codigo, f.Get("nombres"), f.Get("apellidos"), f.Get("tipo_vinculo"), f.Get("fecha_ingreso"), estado, f.Get("correo_canal_interno"))
-	if err != nil {
-		tx.Rollback()
-		redirectMsg(w, r, "/trabajadores/nuevo", "Error al guardar: "+err.Error(), "danger")
-		return
-	}
-
-	// Asignar rol según el cargo seleccionado
-	cargo := f.Get("cargo")
-	rol := f.Get("rol")
-	if cargo != "" || rol != "" {
-		if rol == "" {
-			// buscar un rol que coincida con el cargo
-			_ = tx.QueryRow(`SELECT codigo_rol FROM roles WHERE codigo_cargo=? LIMIT 1`, cargo).Scan(&rol)
-			if rol == "" {
-				// crear rol automáticamente para el cargo
-				if cargo != "" {
-					// obtener área del cargo, usar CARGO como base
-					var area string
-					_ = tx.QueryRow(`SELECT COALESCE((SELECT codigo_area FROM roles WHERE codigo_cargo=? LIMIT 1),'OPR')`, cargo).Scan(&area)
-					nr, _ := nextNumericCode(db, "roles", "codigo_rol", "ROL-")
-					rol = nr
-					_, _ = tx.Exec(`INSERT INTO roles(codigo_rol,codigo_cargo,codigo_area,reporta_a_rol,nivel,descripcion) VALUES (?,?,?,NULL,3,?)`,
-						rol, cargo, area, "Rol autogenerado")
-				}
-			}
-		}
-		if rol != "" {
-			fecha := f.Get("fecha_ingreso")
-			if fecha == "" {
-				fecha = ""
-			}
-			_, err = tx.Exec(`INSERT INTO trabajador_roles(codigo_trabajador,codigo_rol,fecha_desde,fecha_hasta,es_principal) VALUES (?,?,?,NULL,1)`,
-				codigo, rol, fecha)
-			if err != nil {
-				tx.Rollback()
-				redirectMsg(w, r, "/trabajadores/nuevo", "Error al asignar rol: "+err.Error(), "danger")
-				return
-			}
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		redirectMsg(w, r, "/trabajadores", "Error: "+err.Error(), "danger")
-		return
-	}
-	redirectMsg(w, r, "/trabajadores/"+codigo, "Trabajador creado correctamente", "success")
-}
+func (a *App) hTrabajadorNuevoSave(w http.ResponseWriter, r *http.Request) { a.saveWorker(w, r, true) }
 
 func (a *App) hTrabajadorDetail(w http.ResponseWriter, r *http.Request) {
 	db := a.db
@@ -198,52 +122,17 @@ func (a *App) hTrabajadorEditForm(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/trabajadores", "Trabajador no encontrado", "danger")
 		return
 	}
-	cargos, _ := opts(db, "SELECT codigo_cargo, nombre FROM cargos ORDER BY nombre")
-	rolesOpc, _ := opts(db, `SELECT ro.codigo_rol, ro.codigo_rol||' - '||COALESCE(c.nombre,'') FROM roles ro
-		LEFT JOIN cargos c ON c.codigo_cargo=ro.codigo_cargo ORDER BY ro.codigo_rol`)
 	t := trabajador{
 		Codigo: id, Nombres: strVal(row["nombres"]), Apellidos: strVal(row["apellidos"]),
 		TipoVinculo: strVal(row["tipo_vinculo"]), FechaIngreso: dateFmt(row["fecha_ingreso"]),
 		EstadoActual: strVal(row["estado_actual"]), CorreoCanalInterno: strVal(row["correo_canal_interno"]),
 		Cargo: strVal(row["cargo"]), Rol: strVal(row["codigo_rol"]),
+		SueldoMensual: strVal(row["sueldo_mensual"]), MonedaSueldo: strVal(row["moneda_sueldo"]),
 	}
-	data := map[string]any{
-		"Active": "/trabajadores", "Nav": nav("/trabajadores"),
-		"T": t, "Cargos": cargos, "RolesOpc": rolesOpc, "Mode": "editar",
-	}
-	a.render(w, r, "trabajador_form", data)
+	a.renderWorkerForm(w, r, t, "editar", "")
 }
 
-func (a *App) hTrabajadorEditSave(w http.ResponseWriter, r *http.Request) {
-	db := a.db
-	id := r.PathValue("id")
-	if err := r.ParseForm(); err != nil {
-		redirectMsg(w, r, "/trabajadores/"+id, "Error de formulario", "danger")
-		return
-	}
-	f := r.PostForm
-	// campos vacios devuelven ""
-	_, err := db.Exec(`UPDATE trabajadores SET nombres=?, apellidos=?, tipo_vinculo=?, fecha_ingreso=?, estado_actual=?, correo_canal_interno=? WHERE codigo_trabajador=?`,
-		f.Get("nombres"), f.Get("apellidos"), f.Get("tipo_vinculo"), f.Get("fecha_ingreso"), f.Get("estado_actual"), f.Get("correo_canal_interno"), id)
-	if err != nil {
-		redirectMsg(w, r, "/trabajadores/"+id, "Error: "+err.Error(), "danger")
-		return
-	}
-	// actualizar rol principal si cambió
-	rol := f.Get("rol")
-	if rol != "" {
-		// desactivar principal actual
-		db.Exec(`UPDATE trabajador_roles SET es_principal=0 WHERE codigo_trabajador=? AND es_principal=1 AND fecha_hasta IS NULL`, id)
-		var exists int
-		_ = db.QueryRow(`SELECT COUNT(*) FROM trabajador_roles WHERE codigo_trabajador=? AND codigo_rol=?`, id, rol).Scan(&exists)
-		if exists == 0 {
-			db.Exec(`INSERT INTO trabajador_roles(codigo_trabajador,codigo_rol,fecha_desde,fecha_hasta,es_principal) VALUES (?,?,date('now'),NULL,1)`, id, rol)
-		} else {
-			db.Exec(`UPDATE trabajador_roles SET es_principal=1 WHERE codigo_trabajador=? AND codigo_rol=?`, id, rol)
-		}
-	}
-	redirectMsg(w, r, "/trabajadores/"+id, "Trabajador actualizado", "success")
-}
+func (a *App) hTrabajadorEditSave(w http.ResponseWriter, r *http.Request) { a.saveWorker(w, r, false) }
 
 func (a *App) hTrabajadorDelete(w http.ResponseWriter, r *http.Request) {
 	db := a.db
@@ -258,6 +147,3 @@ func (a *App) hTrabajadorDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectMsg(w, r, "/trabajadores", "Trabajador eliminado", "success")
 }
-
-// Útil para no perder referencia a net/url (evita imports sin uso si cambia algo)
-var _ = url.Values{}

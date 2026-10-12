@@ -20,9 +20,7 @@
           <tr><th>Estado</th><td><span class="{{ statusBG .R.estado }}">{{ .R.estado }}</span></td></tr>
           <tr><th>Fecha de Registro</th><td>{{ datef .R.fecha_registro }}</td></tr>
           <tr><th>Moneda</th><td>{{ .R.moneda_codigo }} {{ if .R.moneda_nombre }}- {{ .R.moneda_nombre }}{{ end }}</td></tr>
-          <tr><th>Nivel de Criticidad</th><td>{{ .R.nivel_criticidad }}</td></tr>
-          <tr><th>Plazo Entrega (dÃ­as)</th><td>{{ .R.plazo_entrega_dias }}</td></tr>
-          <tr><th>Condiciones de Compra</th><td>{{ .R.condiciones_compra }}</td></tr>
+          <tr><th>Nivel de Dependencia</th><td>{{ .R.nivel_criticidad }}</td></tr>
           <tr><th>Observaciones</th><td>{{ .R.observaciones }}</td></tr>
         </table>
       </div>

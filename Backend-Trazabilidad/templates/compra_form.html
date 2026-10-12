@@ -6,6 +6,7 @@
 
 <div class="card">
   <div class="card-body">
+  {{ if .FormError }}<div class="alert alert-danger" role="alert">{{ .FormError }}</div>{{ end }}
   <form method="post" class="row g-3">
     <div class="col-md-3">
       <label class="form-label fw-semibold">Código (autogenerado)</label>
@@ -14,7 +15,7 @@
     </div>
     <div class="col-md-6">
       <label class="form-label">Proveedor</label>
-      <select name="codigo_proveedor" class="form-select" required>
+      <select name="codigo_proveedor" id="compra-proveedor" class="form-select" required>
         <option value="">-- Seleccionar proveedor --</option>
         {{ $pv := .R.codigo_proveedor }}
         {{ range .Proveedores }}
@@ -41,7 +42,7 @@
     </div>
     <div class="col-md-4">
       <label class="form-label">Moneda</label>
-      <select name="moneda_codigo" class="form-select">
+      <select name="moneda_codigo" id="compra-moneda" class="form-select">
         <option value="">-- Sin moneda --</option>
         {{ $mon := .R.moneda_codigo }}
         {{ range .Monedas }}
@@ -50,7 +51,12 @@
       </select>
     </div>
     <div class="col-12">
-      <p class="text-muted small">Para materia prima: crea la compra y abre «Hilos y recepción». Solo verás los hilos del proveedor elegido; el inventario aumenta cuando registras la recepción real.</p>
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><h5 class="mb-0">Qué vas a comprar</h5><button type="button" class="btn btn-outline-primary btn-sm" id="add-purchase-item"><i class="bi bi-plus-lg"></i> Añadir artículo</button></div>
+      <div id="purchase-items" class="d-grid gap-3"></div>
+      {{ if .HilosExistentes }}<div class="mt-3"><h6>Hilos ya registrados</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Hilo</th><th>Cantidad (kg)</th><th>Precio/kg</th><th>Subtotal</th></tr></thead><tbody>{{ range .HilosExistentes }}<tr data-existing-yarn-subtotal="{{ .subtotal }}"><td>{{ .nombre }} · {{ .medida_original }}</td><td>{{ .cantidad_kg }}</td><td>{{ if .precio_kg }}{{ money .precio_kg }}{{ else }}—{{ end }}</td><td>{{ if .subtotal }}{{ money .subtotal }}{{ else }}—{{ end }}</td></tr>{{ end }}</tbody></table></div><a href="/compras/{{ .R.codigo_compra }}/materias">Ver hilos y recepción</a></div>{{ end }}
+      <div class="text-end mt-3 fs-5">Total de artículos: <strong id="purchase-total">0.00</strong></div>
+    </div>
+    <div class="col-12">
       <label class="form-label">Observaciones</label>
       <textarea name="observaciones" class="form-control" rows="3">{{ .R.observaciones }}</textarea>
     </div>
@@ -61,4 +67,66 @@
   </form>
   </div>
 </div>
+<template id="purchase-item-template">
+ <div class="border rounded p-3 purchase-item">
+  <div class="d-flex justify-content-between mb-2"><strong class="item-heading">Artículo</strong><button type="button" class="btn btn-sm btn-outline-danger remove-item" aria-label="Quitar artículo">×</button></div>
+  <div class="row g-2">
+   <div class="col-md-3"><label class="form-label d-block">Categoría<select name="item_categoria" class="form-select item-category" required><option value="">Seleccionar</option><option value="HILOS">Hilos del catálogo</option><option value="MATERIA_PRIMA">Otra materia prima</option><option value="EQUIPOS">Equipos</option><option value="HERRAMIENTAS">Herramientas</option><option value="INSUMOS">Insumos</option><option value="EMPAQUES">Empaques</option><option value="SERVICIOS">Servicios</option><option value="OTRO">Otro</option></select></label></div>
+   <div class="col-md-9"><label class="form-label w-100 item-description-label">Artículo / descripción<input name="item_descripcion" class="form-control" placeholder="Ej.: Plancha de ropa" maxlength="300"></label><label class="form-label w-100 item-yarn-label" hidden>Hilo<select name="item_hilo" class="form-select"><option value="">Seleccionar hilo</option>{{ range .Hilos }}<option value="{{ .codigo_hilo }}" data-provider="{{ .codigo_proveedor }}">{{ .nombre }} · {{ .medida_original }} · {{ .composicion }}</option>{{ end }}</select></label></div>
+   <div class="col-sm-3"><label class="form-label d-block">Cantidad<input type="number" name="item_cantidad" class="form-control" min="0.001" max="999999999" step="0.001" required></label></div>
+   <div class="col-sm-3"><label class="form-label d-block">Unidad<select name="item_unidad" class="form-select" required><option value="">Seleccionar unidad</option>{{ range .Unidades }}<option value="{{ .Value }}">{{ .Label }} ({{ .Value }})</option>{{ end }}</select></label></div>
+   <div class="col-sm-3"><label class="form-label d-block">Precio unitario<input type="number" name="item_precio" class="form-control" min="0" max="9999999999.99" step="0.01" required></label></div>
+   <div class="col-sm-3"><label class="form-label d-block">Subtotal<output class="form-control item-subtotal">0.00</output></label></div>
+  </div>
+ </div>
+</template>
+<script>
+(() => {
+ const container = document.getElementById('purchase-items');
+ const provider = document.getElementById('compra-proveedor');
+ const currency = document.getElementById('compra-moneda');
+ const number = value => Number(value) || 0;
+ const total = () => {
+  let amount = 0;
+  container.querySelectorAll('.purchase-item').forEach(row => {
+   const value = number(row.querySelector('[name="item_cantidad"]').value) * number(row.querySelector('[name="item_precio"]').value);
+   row.querySelector('.item-subtotal').textContent = value.toFixed(2); amount += value;
+  });
+  let unknown = false;
+  document.querySelectorAll('[data-existing-yarn-subtotal]').forEach(row => { const value = row.dataset.existingYarnSubtotal; if (!value || value === '<nil>') unknown = true; else amount += number(value); });
+  document.getElementById('purchase-total').textContent = (currency.value ? currency.value + ' ' : '') + amount.toFixed(2) + (unknown ? ' (parcial: hay hilos sin precio)' : '');
+ };
+ const filterYarns = row => {
+  const select = row.querySelector('[name="item_hilo"]');
+  Array.from(select.options).forEach(option => { if (option.value) {option.hidden = option.dataset.provider !== provider.value; option.disabled = option.hidden;} });
+  if (select.selectedOptions[0]?.disabled) select.value = '';
+ };
+ const add = (line = {}) => {
+  if (container.children.length >= 100) return;
+  const row = document.getElementById('purchase-item-template').content.firstElementChild.cloneNode(true);
+  const fields = {item_categoria:'Categoria',item_descripcion:'Descripcion',item_cantidad:'Cantidad',item_unidad:'Unidad',item_precio:'Precio',item_hilo:'Hilo'};
+  Object.entries(fields).forEach(([name,key]) => {row.querySelector('[name="'+name+'"]').value = line[key] || '';});
+  const category = row.querySelector('.item-category');
+  const sync = () => {
+   const yarn = category.value === 'HILOS';
+   row.querySelector('.item-description-label').hidden = yarn;
+   row.querySelector('.item-yarn-label').hidden = !yarn;
+   row.querySelector('[name="item_descripcion"]').required = !yarn;
+   row.querySelector('[name="item_hilo"]').required = yarn;
+   if (yarn) row.querySelector('[name="item_unidad"]').value = 'KG';
+   filterYarns(row);
+  };
+  category.addEventListener('change', sync);
+  row.querySelector('.remove-item').addEventListener('click', () => {row.remove(); total();});
+  row.addEventListener('input',total); row.addEventListener('change',total);
+  container.append(row); sync(); total();
+ };
+ document.getElementById('add-purchase-item').addEventListener('click', () => add());
+ provider.addEventListener('change', () => container.querySelectorAll('.purchase-item').forEach(filterYarns));
+ currency.addEventListener('change',total);
+ const initial = {{ .Articulos }};
+ if (initial && initial.length) initial.forEach(add); else if (!document.querySelector('[data-existing-yarn-subtotal]')) add();
+ total();
+})();
+</script>
 {{ end }}

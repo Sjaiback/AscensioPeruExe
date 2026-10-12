@@ -59,7 +59,7 @@
 
   <div class="col-md-6">
     <div class="card">
-      <div class="card-header">Responsabilidades clave</div>
+      <div class="card-header d-flex align-items-center justify-content-between gap-2">Responsabilidades clave <button type="button" class="btn btn-sm btn-outline-primary" data-add-role-entry="nuevas_responsabilidades" aria-label="Añadir responsabilidad"><i class="bi bi-plus-lg"></i></button></div>
       <div class="card-body">
         <div class="row g-2">
         {{ range .Responsabilidades }}
@@ -71,14 +71,15 @@
             </div>
           </div>
         {{ else }}
-          <div class="text-muted small">No hay responsabilidades cargadas.</div>
+          <div class="text-muted small">No hay responsabilidades cargadas. Añade una con +.</div>
         {{ end }}
         </div>
+        <div id="nuevas_responsabilidades" class="mt-2"></div>
       </div>
     </div>
 
     <div class="card mt-3">
-      <div class="card-header">Documentos que genera</div>
+      <div class="card-header d-flex align-items-center justify-content-between gap-2">Documentos que genera <button type="button" class="btn btn-sm btn-outline-primary" data-add-role-entry="nuevos_genera" aria-label="Añadir documento que genera"><i class="bi bi-plus-lg"></i></button></div>
       <div class="card-body">
         <div class="row g-2">
         {{ range .Documentos }}
@@ -93,17 +94,19 @@
           <div class="text-muted small">No hay tipos de documento cargados.</div>
         {{ end }}
         </div>
+        <div id="nuevos_genera" class="mt-2"></div>
       </div>
     </div>
 
     <div class="card mt-3">
-      <div class="card-header">Documentos que valida</div>
+      <div class="card-header d-flex align-items-center justify-content-between gap-2">Documentos que valida <button type="button" class="btn btn-sm btn-outline-primary" data-add-role-entry="nuevos_valida" aria-label="Añadir documento que valida"><i class="bi bi-plus-lg"></i></button></div>
       <div class="card-body">
         <div class="form-check mb-2">
           <input class="form-check-input" type="checkbox" name="sin_documento" value="1" id="sin-doc"
             {{ if .SinDoc }}checked{{ end }}>
           <label class="form-check-label small" for="sin-doc"><span class="text-danger">Sin documento que valida</span></label>
         </div>
+        <div id="nuevos_valida" class="mt-2"></div>
         <div class="row g-2">
         {{ range .Documentos }}
           <div class="col-md-6">
@@ -126,4 +129,33 @@
     <a class="btn btn-outline-secondary" href="/roles">Cancelar</a>
   </div>
 </form>
+<script>
+(() => {
+ const noDocs = document.getElementById('sin-doc');
+ const syncValidation = () => {
+  document.querySelectorAll('input[name="valida"], input[name="nuevos_valida"]').forEach(input => { input.disabled = noDocs.checked; });
+ };
+ noDocs.addEventListener('change', syncValidation);
+ syncValidation();
+ let nextEntry = 0;
+ document.querySelectorAll('[data-add-role-entry]').forEach(button => button.addEventListener('click', () => {
+  const name = button.dataset.addRoleEntry;
+  const container = document.getElementById(name);
+  if (container.children.length >= 50) return;
+  if (name === 'nuevos_valida') { noDocs.checked = false; syncValidation(); }
+  const row = document.createElement('div');
+  row.className = 'input-group mb-2';
+  const input = document.createElement('input');
+  input.type = 'text'; input.name = name; input.maxLength = 500; input.required = true;
+  input.id = 'role-entry-' + (++nextEntry); input.className = 'form-control';
+  const label = name === 'nuevas_responsabilidades' ? 'Nueva responsabilidad' : 'Nuevo tipo de documento';
+  input.placeholder = label; input.setAttribute('aria-label', label);
+  const remove = document.createElement('button');
+  remove.type = 'button'; remove.className = 'btn btn-outline-secondary'; remove.textContent = '×';
+  remove.setAttribute('aria-label', 'Quitar ' + label.toLowerCase());
+  remove.addEventListener('click', () => row.remove());
+  row.append(input, remove); container.append(row); input.focus();
+ }));
+})();
+</script>
 {{ end }}

@@ -34,7 +34,7 @@
           <tr><th>País</th><td>{{ .R.mercado_nombre }}</td></tr>
           <tr><th>Moneda habitual</th><td>{{ .R.moneda_habitual }}</td></tr>
           <tr><th>Canal de venta</th><td>{{ .R.canal_venta }}</td></tr>
-          <tr><th>Responsable interno</th><td>{{ .R.responsable_nombre }}</td></tr>
+          {{ if eq .R.perfil_cliente "B2B" }}<tr><th>Responsable interno</th><td>{{ .R.responsable_nombre }}</td></tr>{{ end }}
           <tr><th>Observaciones</th><td>{{ .R.observaciones }}</td></tr>
         </table>
       </div>
