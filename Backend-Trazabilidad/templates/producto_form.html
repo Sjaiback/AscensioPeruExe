@@ -12,7 +12,7 @@
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label fw-semibold">Código (autogenerado)</label>
-            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
+            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" placeholder="Se genera según la categoría" class="form-control" readonly>
           </div>
           <div class="col-md-8">
             <label class="form-label">Nombre comercial *</label>
@@ -61,17 +61,17 @@
             <div class="form-text">Stock comercial, separado de lotes y trazabilidad.</div>
           </div>
           <div class="col-md-6">
-            <label class="form-label">Colección / Temporada</label>
+            <label class="form-label">Subcategoría / Colección</label>
             <div class="input-group">
-              <select name="coleccion_temporada" class="form-select" aria-label="Colección / Temporada">
+              <select name="coleccion_temporada" class="form-select" aria-label="Subcategoría / Colección">
                 <option value="">Sin definir</option>
                 {{ $ct := strval .P.coleccion_temporada }}
                 {{ range .Colecciones }}<option value="{{ .Value }}" {{ if eq .Value $ct }}selected{{ end }}>{{ .Label }}</option>{{ end }}
               </select>
-              <button type="button" class="btn btn-outline-primary" data-option-target="nueva-coleccion" aria-label="Añadir colección" aria-controls="nueva-coleccion" aria-expanded="false">+</button>
+              <button type="button" class="btn btn-outline-primary" data-option-target="nueva-coleccion" aria-label="Añadir subcategoría o colección" aria-controls="nueva-coleccion" aria-expanded="false">+</button>
             </div>
             <fieldset id="nueva-coleccion" class="mt-2" hidden disabled>
-              <label class="form-label" for="nombre-nueva-coleccion">Nueva colección</label>
+              <label class="form-label" for="nombre-nueva-coleccion">Nueva subcategoría o colección</label>
               <input id="nombre-nueva-coleccion" name="nueva_coleccion" class="form-control" maxlength="100" required placeholder="Ej. Andes 2027">
               <div class="form-text">Se añade y se selecciona al guardar el producto.</div>
             </fieldset>
@@ -79,7 +79,7 @@
           <div class="col-md-6">
             <label class="form-label">SKU interno</label>
             <input type="text" name="sku_interno" value="{{ if eq .Mode "editar" }}{{ if strval .P.sku_interno }}{{ .P.sku_interno }}{{ else }}{{ .P.codigo_producto }}{{ end }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
-            <div class="form-text">Hereda el código automático. Si el producto ya tiene un SKU propio, se conserva.</div>
+            <div class="form-text">Se genera con el prefijo de la categoría, por ejemplo PON-001.</div>
           </div>
           <div class="col-md-6">
             <label class="form-label">Fecha de alta</label>

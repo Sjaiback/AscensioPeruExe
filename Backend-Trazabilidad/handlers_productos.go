@@ -40,7 +40,6 @@ func (a *App) hProductosList(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
-	codigo, _ := nextProductCode(db)
 	familias, _ := opts(db, "SELECT codigo, nombre FROM familias_producto ORDER BY nombre")
 	colecciones, _ := opts(db, "SELECT nombre,nombre FROM producto_colecciones ORDER BY nombre")
 	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY nombre")
@@ -49,7 +48,7 @@ func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 
 	data := map[string]any{
 		"Active": "/productos", "Nav": nav("/productos"),
-		"Codigo": codigo, "Colecciones": colecciones, "Familias": familias, "Unidades": unidades,
+		"Codigo": "", "Colecciones": colecciones, "Familias": familias, "Unidades": unidades,
 		"Responsables": responsables, "Materias": materias,
 		"Mode": "nuevo", "P": map[string]any{}, "Stock": 0,
 		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
@@ -70,9 +69,6 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 	}
 	f := r.PostForm
 	codigo := f.Get("codigo")
-	if codigo == "" {
-		codigo, _ = nextCode(db, "productos", "codigo_producto", "PRD-")
-	}
 	estado := f.Get("estado")
 	if estado == "" {
 		estado = "DESARROLLO"
@@ -94,9 +90,12 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos/nuevo", "No se pudo preparar el registro", "danger")
 		return
 	}
-	codigo, err = nextProductCode(tx)
+	err = resolveProductOptions(tx, f, "", true)
 	if err == nil {
-		err = resolveProductOptions(tx, f, codigo, true)
+		codigo, err = nextProductCode(tx, f.Get("familia_codigo"))
+		if err == nil {
+			err = resolveProductOptions(tx, f, codigo, true)
+		}
 	}
 	if err != nil {
 		redirectMsg(w, r, "/productos/nuevo", err.Error(), "danger")

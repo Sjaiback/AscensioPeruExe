@@ -11,10 +11,14 @@ const productCollectionsDDL = `CREATE TABLE IF NOT EXISTS producto_colecciones(n
  INSERT INTO producto_colecciones(nombre) VALUES ('Permanente'),('Primavera / Verano'),('Otoño / Invierno'),('Edición limitada') ON CONFLICT DO NOTHING;
  INSERT INTO producto_colecciones(nombre) SELECT DISTINCT trim(coleccion_temporada) FROM productos WHERE NULLIF(trim(coleccion_temporada),'') IS NOT NULL ON CONFLICT DO NOTHING;`
 
-func nextProductCode(db interface{ QueryRow(string, ...any) *sql.Row }) (string, error) {
+func nextProductCode(db interface{ QueryRow(string, ...any) *sql.Row }, category ...string) (string, error) {
+	prefix := "PRD"
+	if len(category) > 0 && strings.TrimSpace(category[0]) != "" {
+		prefix = strings.ToUpper(strings.TrimSpace(category[0]))
+	}
 	var n int64
-	err := db.QueryRow("SELECT COALESCE(MAX(substring(codigo_producto from '^PRD-([0-9]+)$')::bigint),0)+1 FROM productos").Scan(&n)
-	return fmt.Sprintf("PRD-%03d", n), err
+	err := db.QueryRow("SELECT COALESCE(MAX(substring(codigo_producto from '^" + prefix + "-([0-9]+)$')::bigint),0)+1 FROM productos").Scan(&n)
+	return fmt.Sprintf("%s-%03d", prefix, n), err
 }
 
 // Save new options in the same transaction as the product. Nothing is added
