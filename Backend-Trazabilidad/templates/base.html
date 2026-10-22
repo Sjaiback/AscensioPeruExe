@@ -12,6 +12,7 @@ body{background:#f4f6f9}
 .sidebar .nav-link{color:#adb5bd;padding:.85rem 1.15rem;font-size:1.05rem;border-left:3px solid transparent;transition:all .15s}
 .sidebar .nav-link:hover,.sidebar .nav-link.active{color:#fff;background:rgba(255,255,255,.08);border-left-color:#0d6efd}
 .sidebar .nav-link i{width:24px;text-align:center;margin-right:.55rem;font-size:1.15rem}
+.sidebar-group{border:0;margin:0;padding:0}.sidebar-group>summary{list-style:none;cursor:pointer;color:#7f8b96;font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:1rem 1.15rem .3rem}.sidebar-group>summary::-webkit-details-marker{display:none}.sidebar-group>summary:after{content:'⌄';float:right;color:#66717c;font-size:.8rem}.sidebar-group:not([open])>summary:after{content:'›'}.sidebar-group:first-child>summary{padding-top:.55rem}
 .sidebar-brand{border-bottom:1px solid rgba(255,255,255,.1)}
 .main-content{min-height:100vh}
 .main-content{min-width:0;max-width:1600px;margin-inline:auto}
@@ -67,12 +68,14 @@ body{background:#f4f6f9}
   </a>
   <ul class="nav flex-column mt-2 mb-4">
   {{ range $item := .Nav }}
+    {{ if $item.SectionStart }}{{ if gt $item.SectionIndex 0 }}</ul></details>{{ end }}<details class="sidebar-group" {{ if $item.SectionOpen }}open{{ end }}><summary>{{ $item.Section }}</summary><ul class="nav flex-column">{{ end }}
     <li class="nav-item">
       <a class="nav-link {{ if eq $active $item.URL }}active{{ end }}" href="{{ $item.URL }}">
         <i class="bi {{ $item.Icon }}"></i>{{ $item.Label }}
       </a>
     </li>
   {{ end }}
+  </ul></details>
   </ul>
   </div>
 </nav>
@@ -90,3 +93,14 @@ body{background:#f4f6f9}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
+{{ define "soa_recepciones" }}
+{{ if .RecepcionesSOA }}
+<section class="card mb-4" aria-label="Sincronización de recepciones">
+  <div class="card-header">Recepciones enviadas a Inventario</div>
+  <div class="card-body"><p class="text-muted mb-2">Pendiente: se reintentará automáticamente. Revisión: requiere comprobar la incidencia; no registres de nuevo esos kg. En cada línea, la cantidad pendiente muestra el saldo libre, descontando las recepciones aún sin confirmar.</p></div>
+  <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Referencia</th><th>Línea</th><th>Kg</th><th>Estado</th><th>Intentos</th><th>Incidencia</th></tr></thead><tbody>
+  {{ range .RecepcionesSOA }}<tr><td class="font-monospace">{{ .command_id }}</td><td>{{ .compra_item }}</td><td>{{ .cantidad_kg }}</td><td>{{ .estado }}</td><td>{{ .intentos }}</td><td>{{ .ultimo_error }}</td></tr>{{ end }}
+  </tbody></table></div>
+</section>
+{{ end }}
+{{ end }}

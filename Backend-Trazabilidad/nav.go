@@ -2,32 +2,56 @@ package main
 
 // NavItem es un elemento del menú lateral.
 type NavItem struct {
-	URL   string
-	Icon  string
-	Label string
+	URL          string
+	Icon         string
+	Label        string
+	Section      string
+	SectionStart bool
+	SectionIndex int
+	SectionOpen  bool
 }
 
 // nav retorna el menú con el ítem activo marcado.
 func nav(active string) []NavItem {
 	items := []NavItem{
-		{"/", "bi-speedometer2", "Resumen"},
-		{"/trabajadores", "bi-people-fill", "Trabajadores"},
-		{"/roles", "bi-person-badge", "Roles"},
-		{"/incidentes", "bi-exclamation-triangle", "Incidentes"},
-		{"/proveedores", "bi-truck", "Proveedores"},
-		{"/clientes", "bi-person-hearts", "Clientes"},
-		{"/productos", "bi-box-seam", "Productos"},
-		{"/pedidos", "bi-cart3", "Pedidos"},
-		{"/lotes", "bi-stack", "Inventario"},
-		{"/inventario", "bi-boxes", "Hilos y materias primas"},
-		{"/compras", "bi-bag-check", "Compras"},
-		{"/pagos", "bi-cash-stack", "Pagos"},
+		{URL: "/", Icon: "bi-speedometer2", Label: "Resumen", Section: "Inicio"},
+		{URL: "/pedidos", Icon: "bi-cart3", Label: "Pedidos", Section: "Comercial"},
+		{URL: "/clientes", Icon: "bi-person-hearts", Label: "Clientes", Section: "Comercial"},
+		{URL: "/productos", Icon: "bi-box-seam", Label: "Productos", Section: "Catálogo"},
+		{URL: "/lotes", Icon: "bi-stack", Label: "Inventario de prendas", Section: "Logística e inventario"},
+		{URL: "/stock-productos", Icon: "bi-shop", Label: "Stock comercial", Section: "Logística e inventario"},
+		{URL: "/inventario", Icon: "bi-boxes", Label: "Materia prima · hilos", Section: "Logística e inventario"},
+		{URL: "/compras", Icon: "bi-bag-check", Label: "Compras", Section: "Abastecimiento"},
+		{URL: "/proveedores", Icon: "bi-truck", Label: "Proveedores", Section: "Abastecimiento"},
+		{URL: "/pagos", Icon: "bi-cash-stack", Label: "Pagos y comprobantes", Section: "Finanzas"},
+		{URL: "/trabajadores", Icon: "bi-people-fill", Label: "Trabajadores", Section: "Personas"},
+		{URL: "/roles", Icon: "bi-person-badge", Label: "Roles", Section: "Personas"},
+		{URL: "/incidentes", Icon: "bi-exclamation-triangle", Label: "Incidentes", Section: "Personas"},
 	}
 	if active == "" {
 		active = "/"
 	}
-	_ = active
+	lastSection := ""
+	sectionIndex := -1
+	for i := range items {
+		if items[i].Section != lastSection {
+			sectionIndex++
+		}
+		items[i].SectionStart = items[i].Section != lastSection
+		items[i].SectionIndex = sectionIndex
+		items[i].SectionOpen = items[i].Section == sectionForActive(items, active)
+		lastSection = items[i].Section
+	}
 	return items
+}
+
+func sectionForActive(items []NavItem, active string) string {
+	for _, item := range items {
+		if item.URL == active {
+			return item.Section
+		}
+	}
+	return "Inicio"
 }
 
 // ctxBase estructura base para todas las vistas.

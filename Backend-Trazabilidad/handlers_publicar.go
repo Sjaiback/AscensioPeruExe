@@ -48,9 +48,11 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 		}
 		parts = append(parts, strings.TrimSpace(name+" "+pct+"%"))
 	}
-	if calculated,err:=a.garmentFibers(id);err==nil&&len(calculated)>0 {
-		parts=parts[:0]
-		for _,fiber:=range calculated{parts=append(parts,fmt.Sprintf("%s %g%%",fiber.Name,fiber.Percent))}
+	if calculated, err := a.garmentFibers(id); err == nil && len(calculated) > 0 {
+		parts = parts[:0]
+		for _, fiber := range calculated {
+			parts = append(parts, fmt.Sprintf("%s %g%%", fiber.Name, fiber.Percent))
+		}
 	}
 	composicionTxt = strings.Join(parts, ", ")
 	fibra = composicionTxt
@@ -63,21 +65,24 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 		prevSlug = fmt.Sprint(pub["slug_tienda"])
 		prevEstado = fmt.Sprint(pub["estado"])
 	}
+	stockComercial := 0.0
+	_ = db.QueryRow(`SELECT COALESCE(unidades_disponibles,0) FROM stock_productos WHERE codigo_producto=?`, id).Scan(&stockComercial)
 
 	data := map[string]any{
-		"Active":      "/productos",
-		"Nav":         nav("/productos"),
-		"P":           row,
-		"Codigo":      id,
-		"Nombre":      nombre,
-		"Slug":        slugify(nombre),
-		"Categoria":   categoria,
-		"Sku":         fmt.Sprint(row["sku_interno"]),
-		"Ficha":       ficha,
-		"Fibra":       fibra,
-		"Composicion": composicionTxt,
-		"PrevSlug":    prevSlug,
-		"PrevEstado":  prevEstado,
+		"Active":         "/productos",
+		"Nav":            nav("/productos"),
+		"P":              row,
+		"Codigo":         id,
+		"Nombre":         nombre,
+		"Slug":           slugify(nombre),
+		"Categoria":      categoria,
+		"Sku":            fmt.Sprint(row["sku_interno"]),
+		"Ficha":          ficha,
+		"Fibra":          fibra,
+		"Composicion":    composicionTxt,
+		"PrevSlug":       prevSlug,
+		"PrevEstado":     prevEstado,
+		"StockComercial": stockComercial,
 	}
 	a.render(w, r, "producto_publicar", data)
 }

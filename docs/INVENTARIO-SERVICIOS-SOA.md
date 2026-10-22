@@ -1,5 +1,7 @@
 # Inventario de servicios y arquitectura SOA preliminar
 
+> Documento histórico del 12/10. Para la separación por procesos implementada posteriormente, consultar [INFORME-SOA-IMPLEMENTACION.md](INFORME-SOA-IMPLEMENTACION.md). La autonomía de datos sigue pendiente.
+
 Evaluación del código al 12 de octubre de 2026. Este documento distingue componentes implementados, módulos internos y servicios propuestos. No certifica preparación para producción.
 
 ## 1. Inventario de funcionalidades e interfaces implementadas

@@ -12,10 +12,14 @@ func (a *App) hProductosList(w http.ResponseWriter, r *http.Request) {
 	buscar := r.URL.Query().Get("buscar")
 	sqlStr := `SELECT p.codigo_producto, p.nombre_comercial, p.familia_codigo, p.estado,
 		p.sku_interno, p.fecha_alta, COALESCE(fp.nombre,'') AS familia_nombre,
-		COALESCE(u.nombre,'') AS unidad_nombre
+		COALESCE(u.nombre,'') AS unidad_nombre,
+		COALESCE(ws.imagen,'') AS imagen_url,
+		COALESCE(ps.unidades_disponibles,0) AS stock_disponible
 		FROM productos p
 		LEFT JOIN familias_producto fp ON fp.codigo=p.familia_codigo
-		LEFT JOIN unidades_medida u ON u.codigo=p.unidad_inventario`
+		LEFT JOIN unidades_medida u ON u.codigo=p.unidad_inventario
+		LEFT JOIN web_catalogo_snapshot ws ON ws.codigo_producto=p.codigo_producto
+		LEFT JOIN stock_productos ps ON ps.codigo_producto=p.codigo_producto`
 	args := []any{}
 	if buscar != "" {
 		sqlStr += ` WHERE p.codigo_producto LIKE ? OR p.nombre_comercial LIKE ? OR p.sku_interno LIKE ? OR p.familia_codigo LIKE ?`
@@ -47,7 +51,7 @@ func (a *App) hProductoNuevoForm(w http.ResponseWriter, r *http.Request) {
 		"Active": "/productos", "Nav": nav("/productos"),
 		"Codigo": codigo, "Colecciones": colecciones, "Familias": familias, "Unidades": unidades,
 		"Responsables": responsables, "Materias": materias,
-		"Mode": "nuevo", "P": map[string]any{},
+		"Mode": "nuevo", "P": map[string]any{}, "Stock": 0,
 		"Comp": map[string]string{}, "CompPrincipal": map[string]bool{},
 		"Ficha": map[string]any{},
 	}
@@ -107,6 +111,15 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos/nuevo", "Error al guardar producto: "+err.Error(), "danger")
 		return
 	}
+	stockInicial, _ := strconv.ParseFloat(strings.TrimSpace(f.Get("stock_inicial")), 64)
+	if stockInicial < 0 {
+		stockInicial = 0
+	}
+	if _, err = tx.Exec(`INSERT INTO stock_productos(codigo_producto,unidades_disponibles,actualizado_el) VALUES (?,?,now()) ON CONFLICT(codigo_producto) DO UPDATE SET unidades_disponibles=EXCLUDED.unidades_disponibles,actualizado_el=now()`, codigo, stockInicial); err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/productos/nuevo", "No se pudo guardar el stock comercial", "danger")
+		return
+	}
 
 	if err := saveGarmentComposition(tx, codigo, f.Get("composicion_hilos")); err != nil {
 		tx.Rollback()
@@ -150,7 +163,7 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos", "Producto no encontrado", "danger")
 		return
 	}
-	composicion, _ := qAll(db, `SELECT pc.codigo_materia, pc.porcentaje, pc.es_principal, mp.nombre AS materia_nombre
+	composicion, _ := qAll(db, `SELECT pc.codigo_materia, pc.porcentaje, pc.es_principal, COALESCE(pc.gramos_por_prenda,0) AS gramos_por_prenda, COALESCE(pc.merma_gramos,0) AS merma_gramos, mp.nombre AS materia_nombre
 		FROM producto_composicion pc
 		LEFT JOIN materias_primas mp ON mp.codigo_materia=pc.codigo_materia
 		WHERE pc.codigo_producto=? ORDER BY pc.porcentaje DESC`, id)
@@ -227,12 +240,15 @@ func (a *App) hProductoEditForm(w http.ResponseWriter, r *http.Request) {
 	if ficha == nil {
 		ficha = map[string]any{}
 	}
+	stock := 0.0
+	_ = db.QueryRow(`SELECT COALESCE(unidades_disponibles,0) FROM stock_productos WHERE codigo_producto=?`, id).Scan(&stock)
 
 	data := map[string]any{
 		"Active": "/productos", "Nav": nav("/productos"), "P": row,
 		"Colecciones": colecciones, "Familias": familias, "Unidades": unidades, "Responsables": responsables,
 		"Materias": materias, "Comp": comp, "CompPrincipal": compPrincipal,
 		"Ficha": ficha, "Mode": "editar",
+		"Stock": stock,
 	}
 	if err := a.yarnEditorData(data, id); err != nil {
 		http.Error(w, "No se pudo cargar la composición de hilos", 500)
@@ -278,6 +294,15 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos/"+id+"/editar", "Error: "+err.Error(), "danger")
 		return
 	}
+	stockInicial, _ := strconv.ParseFloat(strings.TrimSpace(f.Get("stock_inicial")), 64)
+	if stockInicial < 0 {
+		stockInicial = 0
+	}
+	if _, err = tx.Exec(`INSERT INTO stock_productos(codigo_producto,unidades_disponibles,actualizado_el) VALUES (?,?,now()) ON CONFLICT(codigo_producto) DO UPDATE SET unidades_disponibles=EXCLUDED.unidades_disponibles,actualizado_el=now()`, id, stockInicial); err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/productos/"+id+"/editar", "No se pudo guardar el stock comercial", "danger")
+		return
+	}
 
 	if err := saveGarmentComposition(tx, id, f.Get("composicion_hilos")); err != nil {
 		tx.Rollback()
@@ -315,6 +340,12 @@ func (a *App) hProductoDelete(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos", "No se puede eliminar: producto tiene "+strconv.Itoa(nLotes)+" lote(s) asociado(s)", "danger")
 		return
 	}
+	var nStockMov int
+	_ = db.QueryRow(`SELECT COUNT(*) FROM stock_producto_movimientos WHERE codigo_producto=?`, id).Scan(&nStockMov)
+	if nStockMov > 0 {
+		redirectMsg(w, r, "/productos", "No se puede eliminar: el stock comercial ya tiene movimientos", "danger")
+		return
+	}
 	tx, err := db.Begin()
 	if err == nil {
 		tx.Exec(`DELETE FROM producto_composicion WHERE codigo_producto=?`, id)
@@ -323,6 +354,7 @@ func (a *App) hProductoDelete(w http.ResponseWriter, r *http.Request) {
 		tx.Exec(`DELETE FROM producto_documentos WHERE codigo_producto=?`, id)
 		tx.Exec(`DELETE FROM proveedor_productos WHERE codigo_producto=?`, id)
 		tx.Exec(`DELETE FROM cliente_productos_interes WHERE codigo_producto=?`, id)
+		tx.Exec(`DELETE FROM stock_productos WHERE codigo_producto=?`, id)
 		_, err = tx.Exec(`DELETE FROM productos WHERE codigo_producto=?`, id)
 		if err == nil {
 			tx.Commit()

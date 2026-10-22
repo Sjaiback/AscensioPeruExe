@@ -1,6 +1,6 @@
 {{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-archive-fill"></i> Inventario</h4>
+  <div><h4 class="mb-1"><i class="bi bi-archive-fill"></i> Inventario de prendas</h4><small class="text-secondary">Solo prendas terminadas. Los hilos se gestionan en Materia prima · hilos.</small></div>
   <a class="btn btn-primary" href="/lotes/nuevo"><i class="bi bi-plus-lg"></i> Agregar al inventario</a>
 </div>
 
@@ -8,7 +8,7 @@
   <div class="card-body py-2">
   <form method="get" class="row g-2 align-items-center">
     <div class="col-md-8">
-      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, producto, materia o estado...">
+      <input type="text" name="buscar" value="{{ .Buscar }}" class="form-control" placeholder="Buscar por código, prenda o estado...">
     </div>
     <div class="col-md-4 d-flex gap-2">
       <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
@@ -37,7 +37,7 @@
         </td>
       </tr>
     {{ else }}
-      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron registros de inventario</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron prendas en inventario</td></tr>
     {{ end }}
     </tbody>
   </table>

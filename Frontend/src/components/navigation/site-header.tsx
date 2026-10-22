@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import Image from 'next/image';
 import {ChevronRight, Menu, Search, X} from 'lucide-react';
 import {useLocale, useTranslations} from 'next-intl';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Link, usePathname} from '@/i18n/navigation';
 import {LocaleSwitcher} from './locale-switcher';
 import {CartDrawer} from '@/components/commerce/cart-drawer';
@@ -28,29 +28,48 @@ export function SiteHeader({storefront = true}:{storefront?: boolean}) {
   const storefrontLinks=[['home','/',labels[0]],['women','/catalogo',labels[1]],['homeware','/catalogo',labels[2]],['story','/historia',labels[5]]] as const;
   const activeLinks=storefront?storefrontLinks:links.map(([key,href])=>[key,href,t(key)] as const);
   const [compact, setCompact] = useState(false);
+  const [megaOpen, setMegaOpen] = useState(false);
+  const megaCloseTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const megaCategories=[
+    {name:'Ruanas',image:'/media/source-05.webp'},
+    {name:'Ponchos',image:'/media/source-07.webp'},
+    {name:'Accesorios',image:'/media/source-01.webp'},
+    {name:'Archivo privado',image:'/media/source-12.webp'},
+  ];
+
+  const openMega=()=>{
+    if(megaCloseTimer.current) clearTimeout(megaCloseTimer.current);
+    setMegaOpen(true);
+  };
+  const scheduleMegaClose=()=>{
+    if(megaCloseTimer.current) clearTimeout(megaCloseTimer.current);
+    megaCloseTimer.current=setTimeout(()=>setMegaOpen(false),220);
+  };
 
   useEffect(() => {
     const onScroll = () => setCompact(window.scrollY > 48);
     onScroll();
     window.addEventListener('scroll', onScroll, {passive: true});
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if(megaCloseTimer.current) clearTimeout(megaCloseTimer.current);
+    };
   }, []);
 
   return (<>
     {storefront&&<div className="global-notice">{locale==='es'?'Envío gratuito en Perú desde S/ 350':'Complimentary shipping in Peru from S/ 350'}</div>}
-    <header className={`site-header ${storefront ? 'is-storefront' : ''} ${isHome ? 'is-home' : ''} ${compact ? 'is-compact' : ''}`}>
+    <header onMouseLeave={()=>{if(megaCloseTimer.current) clearTimeout(megaCloseTimer.current); setMegaOpen(false);}} className={`site-header ${storefront ? 'is-storefront' : ''} ${isHome ? 'is-home' : ''} ${compact ? 'is-compact' : ''}`}>
       <Link className="brand-lockup" href="/" aria-label="Ascencio Perú — Inicio">
         <Image src="/brand/ascencio-horizontal.png" width={230} height={104} alt="Ascencio Perú" priority/>
       </Link>
 
       <nav className="desktop-navigation" aria-label="Navegación principal">
-        {activeLinks.map(([key, href, label]) => <span className={`nav-item ${key==='women'||key==='homeware'?'has-flyout':''}`} key={key}><Link href={href}>{label}</Link></span>)}
+        {activeLinks.map(([key, href, label]) => {const hasFlyout=key==='women'||key==='homeware'; return <span className={`nav-item ${hasFlyout?'has-flyout':''}`} onMouseEnter={hasFlyout?openMega:undefined} onMouseLeave={hasFlyout?scheduleMegaClose:undefined} key={key}><Link href={href}>{label}</Link></span>;})}
       </nav>
 
-      {storefront&&<div className="nav-mega" aria-label="Colecciones Ascencio">
-        <div className="nav-mega-links"><p>Explorar</p><Link href="/catalogo">Ruanas y ponchos</Link><Link href="/catalogo">Sweaters de alpaca</Link><Link href="/catalogo">Accesorios</Link><Link href="/catalogo">Ediciones privadas</Link></div>
-        <figure><Image src="/media/source-05.webp" fill sizes="340px" alt="Colección Ascencio Perú"/></figure>
-        <div className="nav-mega-story"><p>Fibra con origen</p><strong>Cuatro generaciones tejiendo en Huancayo.</strong><Link href="/historia">Conoce nuestra historia</Link></div>
+      {storefront&&<div className={`nav-mega ${megaOpen?'is-open':''}`} onMouseEnter={openMega} onMouseLeave={scheduleMegaClose} aria-label="Categorías de la colección">
+        <div className="nav-mega-links"><Link href="/catalogo">Novedades</Link><Link href="/catalogo">Ofertas y descuentos</Link><Link href="/catalogo">Ver toda la colección</Link><div className="nav-mega-help"><strong>¿Necesitas ayuda?</strong><span>Te asesoramos para elegir tu pieza.</span><Link href="/contacto">Contáctanos</Link></div></div>
+        <div className="nav-mega-categories">{megaCategories.map(category=><Link className="nav-mega-category" key={category.name} href={`/catalogo?categoria=${encodeURIComponent(category.name)}`}><span className="nav-mega-category-image"><Image src={category.image} fill sizes="72px" alt=""/></span><span>{category.name}</span></Link>)}</div>
       </div>}
 
       <div className="header-actions">

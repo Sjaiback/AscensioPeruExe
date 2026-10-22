@@ -2,6 +2,12 @@
 
 ## Desarrollo local (Windows)
 
+El arranque local utiliza ahora servicios por proceso y un ESB HTTP en el puerto 5000.
+Consulta el [informe de implementación SOA](docs/INFORME-SOA-IMPLEMENTACION.md), sus diagramas y límites.
+El estado está en `http://localhost:5000/soa/health` y los contratos en `http://localhost:5000/soa/openapi.json`.
+La separación es transicional: se conserva la base ERP compartida y el puente SQL comercial.
+El despliegue Docker descrito más abajo sigue siendo el modo monolítico anterior; aún no despliega estos procesos SOA.
+
 Desde PowerShell en esta carpeta ejecuta `./scripts/start-local.ps1`.
 Para recompilar los servidores y recargar cambios: `./scripts/start-local.ps1 -Restart`.
 Necesita PostgreSQL activo, Go, Node.js, las dependencias del frontend instaladas y los archivos privados `.env` configurados.
@@ -12,7 +18,7 @@ Los registros están en `.local-runtime/`. No contiene información que deba pub
 La guía del flujo integrado, pruebas y pendientes está en [docs/ENTREGA-20261007.md](docs/ENTREGA-20261007.md).
 El ERP es de uso local: no debe exponerse públicamente sin autenticación, permisos y HTTPS.
 
-Todo el sistema en una sola carpeta lista para subir a un VPS con Docker:
+Estructura histórica del monorepo y despliegue Docker legacy (no equivale al nuevo arranque SOA local):
 
 - **CRM / Trazabilidad** (`Backend-Trazabilidad/`) — app Go (server-render), puerto **5000**, base `CRM_Ascencio`. Maneja productos, fichas técnicas, pedidos, lotes, etc. Desde aquí se **publican prendas** en la tienda.
 - **Ecommerce** (`Backend-Ascencio/`) — API Go del catálogo, puerto **8080**, base `ascencio` (usa PostgreSQL vía pgx). Serve el catálogo (`/api/v1/products`) y los assets (`/assets/`). Es el **receptor del puente** de publicación.

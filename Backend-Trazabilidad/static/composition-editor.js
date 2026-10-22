@@ -32,9 +32,9 @@
     const form = element.closest('form'), cards = element.querySelector('[data-cards]'), add = element.querySelector('[data-add]'), apply = element.querySelector('[data-apply]'), total = element.querySelector('[data-total]'), result = element.querySelector('[data-result]'), hidden = element.querySelector('[data-recipe]'), message = element.querySelector('[data-message]');
     let applied = '';
     const format = n => n.toLocaleString('es-PE', { maximumFractionDigits: 2 });
-    const read = () => [...cards.children].map(card => ({code: card.querySelector('select').value, percent: Number(card.querySelector('input').value)}));
+    const read = () => [...cards.children].map(card => ({code: card.querySelector('select').value, percent: Number(card.querySelector('input').value), grams: Number(card.querySelector('[aria-label="Gramos del hilo por prenda"]').value), waste: Number(card.querySelector('[aria-label="Merma del hilo por prenda"]').value)}));
     function update() {
-      const rows = read(), sum = rows.reduce((n,row) => n+(Number.isFinite(row.percent) ? Math.round(row.percent*100) : 0),0)/100;
+    const rows = read(), sum = rows.reduce((n,row) => n+(Number.isFinite(row.percent) ? Math.round(row.percent*100) : 0),0)/100;
       total.textContent = format(sum)+' % / 100 %'; total.className = 'badge '+(sum===100 ? 'text-bg-success' : 'text-bg-secondary');
       applied = ''; hidden.value = ''; result.replaceChildren();
       message.textContent = sum > 100 ? 'Te excediste por '+format(sum-100)+' %.' : 'Falta '+format(Math.max(0,100-sum))+' % para completar la mezcla.';
@@ -55,14 +55,24 @@
       const group=document.createElement('div');group.className='input-group';
       const input=document.createElement('input');input.className='form-control';input.type='number';input.min='0.01';input.max='100';input.step='0.01';input.placeholder='Porcentaje';input.setAttribute('aria-label','Porcentaje del hilo');input.value=row.percent || '';
       const unit=document.createElement('span');unit.className='input-group-text';unit.textContent='%';
+      const gramsLabel=document.createElement('label');gramsLabel.className='form-label small mt-2';gramsLabel.textContent='Gramaje de este hilo por prenda';
+      const gramsGroup=document.createElement('div');gramsGroup.className='input-group';
+      const grams=document.createElement('input');grams.className='form-control';grams.type='number';grams.min='0';grams.step='0.001';grams.placeholder='Ej. 120';grams.setAttribute('aria-label','Gramos del hilo por prenda');grams.value=row.grams || '';
+      const gramsUnit=document.createElement('span');gramsUnit.className='input-group-text';gramsUnit.textContent='g';gramsGroup.append(grams,gramsUnit);
+      const wasteLabel=document.createElement('label');wasteLabel.className='form-label small mt-2';wasteLabel.textContent='Merma de este hilo por prenda';
+      const wasteGroup=document.createElement('div');wasteGroup.className='input-group';
+      const waste=document.createElement('input');waste.className='form-control';waste.type='number';waste.min='0';waste.step='0.001';waste.placeholder='Ej. 3';waste.setAttribute('aria-label','Merma del hilo por prenda');waste.value=row.waste || '';
+      const wasteUnit=document.createElement('span');wasteUnit.className='input-group-text';wasteUnit.textContent='g';wasteGroup.append(waste,wasteUnit);
       const remove=document.createElement('button');remove.type='button';remove.className='btn btn-outline-danger';remove.textContent='Quitar';
-      group.append(input,unit,remove);card.append(label,select,blend,percentageLabel,group);cards.append(card);
-      function showBlend(){ const yarn=catalog.find(y=>y.code===select.value);blend.textContent=yarn ? yarn.fibers.map(f=>format(f.percent)+' % '+f.name).join(' · ') : 'Selecciona primero el hilo; su composición se toma del catálogo.';input.disabled=!yarn; }
-      select.addEventListener('change',()=>{showBlend();update();});input.addEventListener('input',update);remove.addEventListener('click',()=>{card.remove();update();});showBlend();update();
+      group.append(input,unit,remove);card.append(label,select,blend,percentageLabel,group,gramsLabel,gramsGroup,wasteLabel,wasteGroup);cards.append(card);
+      function showBlend(){ const yarn=catalog.find(y=>y.code===select.value);blend.textContent=yarn ? yarn.fibers.map(f=>format(f.percent)+' % '+f.name).join(' · ') : 'Selecciona primero el hilo; su composición se toma del catálogo.';input.disabled=!yarn;grams.disabled=!yarn;waste.disabled=!yarn; }
+      select.addEventListener('change',()=>{showBlend();update();});input.addEventListener('input',update);grams.addEventListener('input',update);waste.addEventListener('input',update);remove.addEventListener('click',()=>{card.remove();update();});showBlend();update();
     }
     function applyRecipe() {
       try {
-        const rows=read(), final=calculate(rows,catalog);result.replaceChildren();
+        const rows=read();
+        if (rows.some(row => !row.code || !Number.isFinite(row.grams) || row.grams <= 0 || !Number.isFinite(row.waste) || row.waste < 0)) throw Error('Indica los gramos por prenda y la merma (0 si no aplica) para cada hilo.');
+        const final=calculate(rows,catalog);result.replaceChildren();
         final.forEach(f=>{const line=document.createElement('div');line.className='d-flex justify-content-between gap-2 py-1';const name=document.createElement('span');name.textContent=f.name;const percent=document.createElement('strong');percent.textContent=format(f.percent)+' %';line.append(name,percent);result.append(line);});
         applied=JSON.stringify(rows);hidden.value=applied;message.textContent='Composición aplicada. Se guardará junto con la prenda.';
       } catch(error){message.textContent=error.message;}

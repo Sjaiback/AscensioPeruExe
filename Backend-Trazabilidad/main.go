@@ -6,9 +6,23 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"time"
 )
 
 func main() {
+	service := os.Getenv("SOA_SERVICE")
+	if service == "esb" {
+		if err := runSOABus(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if service != "" && !validSOAService(service) {
+		log.Fatal("SOA_SERVICE no reconocido")
+	}
+	if service != "" && len(os.Getenv("SOA_INTERNAL_TOKEN")) < 32 {
+		log.Fatal("SOA_INTERNAL_TOKEN requiere al menos 32 caracteres")
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("Configura DATABASE_URL para conectar el ERP; no se utilizan credenciales incorporadas.")
@@ -19,6 +33,11 @@ func main() {
 		log.Fatal("error abriendo la BDD: ", err)
 	}
 	defer db.Close()
+	if service != "" {
+		db.SetMaxOpenConns(8)
+		db.SetMaxIdleConns(2)
+		db.SetConnMaxLifetime(10 * time.Minute)
+	}
 	if err := db.Ping(); err != nil {
 		log.Fatal("error al conectar: ", err)
 	}
@@ -29,11 +48,30 @@ func main() {
 	}
 
 	app := &App{db: &RebindDB{DB: db}, tpl: tpl}
-	if err := app.migrate(); err != nil {
-		log.Fatal("error migrando esquema: ", err)
+	if service != "" {
+		app.soa, err = newSOAServiceClient(service, os.Getenv("SOA_ESB_URL"), os.Getenv("SOA_INTERNAL_TOKEN"))
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	// Only the portal/bootstrap process migrates the shared legacy schema.
+	if service == "" || service == "portal" {
+		if err := app.migrate(); err != nil {
+			log.Fatal("error migrando esquema: ", err)
+		}
+	}
+	if err := app.migrateSOAReceipts(service); err != nil {
+		log.Fatal("error preparando contratos de recepción: ", err)
 	}
 
 	mux := http.NewServeMux()
+	registerSOAEndpoints(mux, app, service)
+	registerSOAReferenceEndpoints(mux, app, service)
+	registerSOAReceiptEndpoint(mux, app, service)
+	registerSOAGarmentConsumptionEndpoint(mux, app, service)
+	if service == "compras" {
+		go app.runSOAReceiptWorker()
+	}
 	mux.HandleFunc("GET /assets/composition-editor.js", serveCompositionEditor)
 
 	// ── Dashboard ──
@@ -88,6 +126,7 @@ func main() {
 
 	// ── Productos ──
 	mux.HandleFunc("GET /productos", app.hProductosList)
+	mux.HandleFunc("GET /stock-productos", app.hStockProductos)
 	mux.HandleFunc("GET /productos/nuevo", app.hProductoNuevoForm)
 	mux.HandleFunc("POST /productos/nuevo", app.hProductoNuevoSave)
 	mux.HandleFunc("GET /productos/{id}", app.hProductoDetail)
@@ -146,8 +185,15 @@ func main() {
 		port = "5000"
 	}
 	log.Printf("Servidor corriendo en http://localhost:%s", port)
-	host:=os.Getenv("ERP_BIND_HOST");if host==""{host="127.0.0.1"}
-	if err := http.ListenAndServe(net.JoinHostPort(host, port), erpSecurity(mux)); err != nil {
+	host := os.Getenv("ERP_BIND_HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	if service != "" && host != "127.0.0.1" && host != "::1" {
+		log.Fatal("Los servicios SOA internos solo pueden escuchar en loopback")
+	}
+	server := &http.Server{Addr: net.JoinHostPort(host, port), Handler: soaServiceHandler(service, os.Getenv("SOA_INTERNAL_TOKEN"), mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }

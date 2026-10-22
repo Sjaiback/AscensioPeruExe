@@ -81,6 +81,14 @@ func (a *App) hCompraDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	data["Articulos"], _ = qAll(db, `SELECT categoria,descripcion,cantidad,unidad_codigo,precio_unitario,cantidad*precio_unitario AS subtotal FROM compra_articulos_detalle WHERE codigo_compra=? ORDER BY id`, id)
 	data["Hilos"], _, _ = a.compraMaterials(id)
+	if a.soa != nil {
+		receipts, err := a.purchaseReceiptStatus(id)
+		if err != nil {
+			http.Error(w, "No se pudo comprobar la sincronización de recepciones", 503)
+			return
+		}
+		data["RecepcionesSOA"] = receipts
+	}
 	data["Resumen"], _ = qOne(db, `SELECT COALESCE(SUM(subtotal),0) AS total,COUNT(*) FILTER(WHERE subtotal IS NULL) AS sin_precio FROM (SELECT cantidad*precio_unitario AS subtotal FROM compra_articulos_detalle WHERE codigo_compra=? UNION ALL SELECT cantidad_kg*precio_kg FROM compra_materias_detalle WHERE codigo_compra=?) items`, id, id)
 	a.render(w, r, "compra_detail", data)
 }
@@ -112,6 +120,17 @@ func (a *App) hCompraEditSave(w http.ResponseWriter, r *http.Request) {
 func (a *App) hCompraDelete(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
+	if a.soa != nil {
+		var receipts bool
+		if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM soa_compra_recepciones WHERE codigo_compra=?)`, id).Scan(&receipts); err != nil {
+			http.Error(w, "No se pudo comprobar la sincronización", 503)
+			return
+		}
+		if receipts {
+			redirectMsg(w, r, "/compras/"+id, "No se elimina una compra con recepciones pendientes o confirmadas.", "warning")
+			return
+		}
+	}
 	var nAbast, nApl int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM abastecimientos WHERE codigo_compra=?`, id).Scan(&nAbast)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM aplicaciones_pago WHERE codigo_compra=?`, id).Scan(&nApl)

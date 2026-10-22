@@ -18,6 +18,7 @@ import (
 type App struct {
 	db  *RebindDB
 	tpl *TemplateMap
+	soa *soaServiceClient
 }
 
 // Opt es una opción para combos.

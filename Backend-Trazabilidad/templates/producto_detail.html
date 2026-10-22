@@ -72,12 +72,14 @@
       <div class="card-body">
         {{ if .Composicion }}
         <table class="table table-sm mb-0">
-          <thead><tr><th>Materia prima</th><th>%</th><th>Principal</th></tr></thead>
+          <thead><tr><th>Hilo</th><th>%</th><th>Gramos/prenda</th><th>Merma</th><th>Principal</th></tr></thead>
           <tbody>
           {{ range .Composicion }}
             <tr>
               <td>{{ .materia_nombre }} ({{ .codigo_materia }})</td>
               <td>{{ .porcentaje }}%</td>
+              <td>{{ .gramos_por_prenda }} g</td>
+              <td>{{ .merma_gramos }} g</td>
               <td>{{ if eq (strval .es_principal) "1" }}<i class="bi bi-star-fill text-warning"></i>{{ end }}</td>
             </tr>
           {{ end }}

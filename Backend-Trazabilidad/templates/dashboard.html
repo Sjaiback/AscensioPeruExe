@@ -8,6 +8,22 @@
 </div>
 {{ else }}<div class="alert alert-warning">La tienda todavía no ha sincronizado. Inicia también la API del ecommerce.</div>{{ end }}
 <details class="card mb-4"><summary class="card-body fw-semibold">¿Por dónde empezar?</summary><div class="card-body pt-0"><ol class="mb-0"><li>Registra proveedores y revisa el catálogo de hilos.</li><li>Registra una compra y recibe los hilos en Inventario.</li><li>Crea la prenda, su ficha técnica y su composición.</li><li>Publica la prenda en la tienda, con precio, foto y stock disponible.</li><li>Los clientes y pedidos web llegan automáticamente; registra los pagos y gestiona la entrega.</li></ol><p class="small text-secondary mt-3 mb-0">El stock comercial web son prendas disponibles para vender. El inventario de hilos registra materia prima: no son la misma cantidad ni se consumen automáticamente al crear una ficha.</p></div></details>
+<h5 class="mb-3"><i class="bi bi-kanban"></i> Operación de hoy</h5>
+<div class="row g-3 mb-4">
+{{ range $o := .Operativos }}
+  <div class="col-md-6">
+    <a href="{{ $o.URL }}" class="text-decoration-none">
+      <div class="card card-body border-start border-4 border-{{ $o.Color }} h-100">
+        <div class="d-flex align-items-center justify-content-between">
+          <div><div class="fw-semibold text-dark">{{ $o.Label }}</div><small class="text-secondary">{{ $o.Description }}</small></div>
+          <span class="badge text-bg-{{ $o.Color }} fs-6">{{ $o.Count }}</span>
+        </div>
+      </div>
+    </a>
+  </div>
+{{ end }}
+</div>
+<h5 class="mb-3"><i class="bi bi-grid-3x3-gap"></i> Áreas del ERP</h5>
 <div class="row g-3 mb-4">
 {{ range $c := .Cards }}
   <div class="col-6 col-md-3">
@@ -15,6 +31,7 @@
     <div class="card card-body">
       <div class="d-flex align-items-center justify-content-between">
         <div>
+          <div class="text-primary text-uppercase fw-semibold" style="font-size:.62rem;letter-spacing:.05em">{{ $c.Sector }}</div>
           <div class="text-muted" style="font-size:.8rem">{{ $c.Label }}</div>
           <div class="fs-4 fw-bold">{{ $c.Count }}</div>
         </div>

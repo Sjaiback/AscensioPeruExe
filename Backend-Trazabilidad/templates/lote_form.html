@@ -14,13 +14,7 @@
             <label class="form-label fw-semibold">Código (autogenerado)</label>
             <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .L.codigo_lote }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
           </div>
-          <div class="col-md-4">
-            <label class="form-label">Tipo de inventario *</label>
-            <select name="tipo_lote" class="form-select" required id="tipoLote">
-              <option value="PRODUCTO_TERMINADO" {{ if eq (strval .L.tipo_lote) "PRODUCTO_TERMINADO" }}selected{{ end }}>PRODUCTO TERMINADO</option>
-              <option value="MATERIA_PRIMA" {{ if eq (strval .L.tipo_lote) "MATERIA_PRIMA" }}selected{{ end }}>MATERIA PRIMA</option>
-            </select>
-          </div>
+          <input type="hidden" name="tipo_lote" value="PRODUCTO_TERMINADO">
           <div class="col-md-4">
             <label class="form-label">Estado</label>
             <select name="estado" class="form-select">
@@ -39,16 +33,6 @@
               {{ $pc := .L.codigo_producto }}
               {{ range .Productos }}
                 <option value="{{ .Value }}" {{ if eq .Value $pc }}selected{{ end }}>{{ .Label }}</option>
-              {{ end }}
-            </select>
-          </div>
-          <div class="col-md-6 div-materia" style="display:none">
-            <label class="form-label">Materia prima</label>
-            <select name="codigo_materia" class="form-select">
-              <option value="">-- Seleccionar materia --</option>
-              {{ $mc := .L.codigo_materia }}
-              {{ range .Materias }}
-                <option value="{{ .Value }}" {{ if eq .Value $mc }}selected{{ end }}>{{ .Label }}</option>
               {{ end }}
             </select>
           </div>
@@ -98,16 +82,4 @@
   </div>
 </form>
 
-<script>
-document.getElementById('tipoLote').addEventListener('change', function(){
-  var esPT = this.value === 'PRODUCTO_TERMINADO';
-  document.querySelector('.div-producto').style.display = esPT ? '' : 'none';
-  document.querySelector('.div-materia').style.display = esPT ? 'none' : '';
-});
-// Inicializar al cargar
-(function(){
-  var sel = document.getElementById('tipoLote');
-  if(sel) sel.dispatchEvent(new Event('change'));
-})();
-</script>
 {{ end }}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -11,24 +12,37 @@ func (a *App) hPedidosList(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	buscar := r.URL.Query().Get("buscar")
 	sqlStr := `SELECT p.codigo_pedido, p.fecha_hora_recepcion, p.estado, p.canal_ingreso, p.fecha_entrega_prevista, p.moneda_codigo,
-		COALESCE(c.nombre_cliente,'') AS cliente_nombre,
-		COALESCE(t.nombres||' '||t.apellidos,'') AS vendedor_nombre,
+		p.codigo_cliente,p.vendedor_responsable,
 		(SELECT COUNT(*) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS n_items,
 		(SELECT ROUND(SUM(d.cantidad*d.precio_unitario),2) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS total
-		FROM pedidos p
-		LEFT JOIN vw_clientes_identidad c ON c.codigo_cliente=p.codigo_cliente
-		LEFT JOIN trabajadores t ON t.codigo_trabajador=p.vendedor_responsable`
+		FROM pedidos p`
 	args := []any{}
+	refs, err := a.pedidoReferences(r, false)
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
 	if buscar != "" {
-		sqlStr += ` WHERE p.codigo_pedido LIKE ? OR COALESCE(c.nombre_cliente,'') LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
+		sqlStr += ` WHERE (p.codigo_pedido LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
 		b := "%" + buscar + "%"
-		args = append(args, b, b, "%"+lowerStr(buscar)+"%", b)
+		args = append(args, b, "%"+lowerStr(buscar)+"%", b)
+		for _, client := range refs["clientes"] {
+			if strings.Contains(strings.ToLower(strVal(client["nombre"])), strings.ToLower(buscar)) {
+				sqlStr += ` OR p.codigo_cliente=?`
+				args = append(args, strVal(client["codigo"]))
+			}
+		}
+		sqlStr += ")"
 	}
 	sqlStr += ` ORDER BY p.fecha_hora_recepcion DESC LIMIT 100`
 	rows, err := qAll(db, sqlStr, args...)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
+	}
+	for _, row := range rows {
+		row["cliente_nombre"] = refs.name("clientes", strVal(row["codigo_cliente"]))
+		row["vendedor_nombre"] = refs.name("trabajadores", strVal(row["vendedor_responsable"]))
 	}
 	data := map[string]any{
 		"Active": "/pedidos", "Nav": nav("/pedidos"), "Rows": rows, "Buscar": buscar,
@@ -48,11 +62,12 @@ func (a *App) hPedidoNuevoForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	codigo, _ := nextCode(db, "pedidos", "codigo_pedido", "PED-")
 	now := time.Now().Format("2006-01-02 15:04:05")
-	clientes, _ := opts(db, "SELECT codigo_cliente, nombre_cliente FROM vw_clientes_identidad ORDER BY nombre_cliente")
-	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
-	trabajadores, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
-	productos, _ := opts(db, "SELECT codigo_producto, nombre_comercial FROM productos ORDER BY nombre_comercial")
-	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY codigo")
+	refs, err := a.pedidoReferences(r, false)
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	clientes, monedas, trabajadores, productos, unidades := refs.options("clientes"), refs.options("monedas"), refs.options("trabajadores"), refs.options("productos"), refs.options("unidades")
 	R := map[string]any{"estado": "COTIZADO", "canal_ingreso": "CORREO", "moneda_codigo": "PEN"}
 	data := map[string]any{
 		"Active": "/pedidos", "Nav": nav("/pedidos"),
@@ -134,6 +149,11 @@ func (a *App) hPedidoNuevoSave(w http.ResponseWriter, r *http.Request) {
 	if moneda == "" {
 		moneda = "PEN"
 	}
+	f.Set("moneda_codigo", moneda)
+	if err := a.validatePedidoReferences(r, f); err != nil {
+		pedidoReferenceValidationError(w, r, err)
+		return
+	}
 	vendedor := f.Get("vendedor_responsable")
 	var vendVal any
 	if vendedor == "" {
@@ -170,47 +190,66 @@ func (a *App) hPedidoNuevoSave(w http.ResponseWriter, r *http.Request) {
 func (a *App) hPedidoDetail(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	id := r.PathValue("id")
-	row, err := qOne(db, `SELECT p.*, COALESCE(c.nombre_cliente,'') AS cliente_nombre,
-		COALESCE(m.nombre,'') AS moneda_nombre,
-		COALESCE(t.nombres||' '||t.apellidos,'') AS vendedor_nombre
-		FROM pedidos p
-		LEFT JOIN vw_clientes_identidad c ON c.codigo_cliente=p.codigo_cliente
-		LEFT JOIN monedas m ON m.codigo=p.moneda_codigo
-		LEFT JOIN trabajadores t ON t.codigo_trabajador=p.vendedor_responsable
-		WHERE p.codigo_pedido=?`, id)
+	row, err := qOne(db, `SELECT p.* FROM pedidos p WHERE p.codigo_pedido=?`, id)
 	if err != nil {
 		redirectMsg(w, r, "/pedidos", "Pedido no encontrado", "danger")
 		return
 	}
-	detalle, _ := qAll(db, `SELECT * FROM vw_pedido_detalle WHERE codigo_pedido=? ORDER BY item`, id)
-	composicion, _ := qAll(db, `SELECT pc.codigo_producto, pc.porcentaje, pc.es_principal, mp.nombre AS materia_nombre, mp.unidad_base
-		FROM producto_composicion pc JOIN materias_primas mp ON mp.codigo_materia=pc.codigo_materia
-		WHERE pc.codigo_producto IN (SELECT DISTINCT codigo_producto FROM pedido_detalle WHERE codigo_pedido=?)
-		ORDER BY pc.codigo_producto, pc.porcentaje DESC`, id)
-	reservas, _ := qAll(db, `SELECT ri.codigo_reserva, ri.item, ri.codigo_lote, ri.codigo_ubicacion, ri.cantidad, ri.estado,
-		COALESCE(u.nombre,'') AS ubicacion_nombre,
-		COALESCE(pr.nombre_comercial,'') AS producto_nombre
-		FROM reservas_inventario ri
-		JOIN lotes l ON l.codigo_lote=ri.codigo_lote
-		LEFT JOIN ubicaciones_inventario u ON u.codigo_ubicacion=ri.codigo_ubicacion
-		LEFT JOIN productos pr ON pr.codigo_producto=l.codigo_producto
-		WHERE ri.codigo_pedido=? ORDER BY ri.item, ri.codigo_lote`, id)
-	despachos, _ := qAll(db, `SELECT ds.*, COALESCE(pa.nombre,'') AS pais_nombre,
-		COALESCE(t.nombres||' '||t.apellidos,'') AS responsable_nombre
-		FROM despachos ds
-		LEFT JOIN paises pa ON pa.codigo_iso2=ds.pais_destino
-		LEFT JOIN trabajadores t ON t.codigo_trabajador=ds.responsable_cierre
-		WHERE ds.codigo_pedido=? ORDER BY ds.fecha_despacho DESC NULLS LAST`, id)
-	pagos, _ := qAll(db, `SELECT ap.id_aplicacion, ap.codigo_pago, ap.monto_aplicado, ap.fecha,
-		COALESCE(t.nombres||' '||t.apellidos,'') AS conciliado_nombre,
-		COALESCE(cp.serie,'') AS serie, COALESCE(cp.numero,'') AS numero, cp.tipo_documento,
-		cp.estado AS comprobante_estado, COALESCE(md.nombre,'') AS moneda_nombre, s.monto_total, s.saldo
-		FROM aplicaciones_pago ap
-		JOIN comprobantes_pago cp ON cp.codigo_pago=ap.codigo_pago
-		JOIN vw_comprobantes_saldo s ON s.codigo_pago=ap.codigo_pago
-		LEFT JOIN monedas md ON md.codigo=cp.moneda_codigo
-		LEFT JOIN trabajadores t ON t.codigo_trabajador=ap.conciliado_por
-		WHERE ap.codigo_pedido=? ORDER BY ap.fecha DESC, ap.id_aplicacion DESC`, id)
+	refs, err := a.pedidoReferences(r, true)
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	row["cliente_nombre"] = refs.name("clientes", strVal(row["codigo_cliente"]))
+	row["vendedor_nombre"] = refs.name("trabajadores", strVal(row["vendedor_responsable"]))
+	row["moneda_nombre"] = refs.name("monedas", strVal(row["moneda_codigo"]))
+	detalle, err := pedidoLocalLines(db, id)
+	if err != nil {
+		http.Error(w, "No se pudo consultar el detalle del pedido", 500)
+		return
+	}
+	composicion := make([]map[string]any, 0)
+	seen := map[string]bool{}
+	for _, line := range detalle {
+		code := strVal(line["codigo_producto"])
+		line["producto"] = refs.name("productos", code)
+		if seen[code] {
+			continue
+		}
+		seen[code] = true
+		rows, e := a.referenceRows(r, "catalogo/referencias/composicion", url.Values{"codigo": {code}})
+		if e != nil {
+			soaDependencyUnavailable(w, r, e)
+			return
+		}
+		composicion = append(composicion, rows...)
+	}
+	reservas, err := a.referenceRows(r, "inventario/referencias/reservas-pedido", url.Values{"pedido": {id}})
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	for _, item := range reservas {
+		item["producto_nombre"] = refs.name("productos", strVal(item["codigo_producto"]))
+	}
+	despachos, err := qAll(db, `SELECT ds.* FROM despachos ds WHERE ds.codigo_pedido=? ORDER BY ds.fecha_despacho DESC NULLS LAST`, id)
+	if err != nil {
+		http.Error(w, "No se pudieron consultar los despachos", 500)
+		return
+	}
+	for _, item := range despachos {
+		item["pais_nombre"] = refs.name("paises", strVal(item["pais_destino"]))
+		item["responsable_nombre"] = refs.name("trabajadores", strVal(item["responsable_cierre"]))
+	}
+	pagos, err := a.referenceRows(r, "pagos/referencias/pagos-pedido", url.Values{"pedido": {id}})
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	for _, item := range pagos {
+		item["conciliado_nombre"] = refs.name("trabajadores", strVal(item["conciliado_por"]))
+		item["moneda_nombre"] = refs.name("monedas", strVal(item["moneda_codigo"]))
+	}
 
 	data := map[string]any{
 		"Active": "/pedidos", "Nav": nav("/pedidos"), "R": row,
@@ -233,12 +272,17 @@ func (a *App) hPedidoEditForm(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/pedidos", "Pedido no encontrado", "danger")
 		return
 	}
-	clientes, _ := opts(db, "SELECT codigo_cliente, nombre_cliente FROM vw_clientes_identidad ORDER BY nombre_cliente")
-	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
-	trabajadores, _ := opts(db, `SELECT codigo_trabajador, nombres||' '||apellidos FROM trabajadores WHERE estado_actual='TRABAJA' ORDER BY apellidos`)
-	productos, _ := opts(db, "SELECT codigo_producto, nombre_comercial FROM productos ORDER BY nombre_comercial")
-	unidades, _ := opts(db, "SELECT codigo, nombre FROM unidades_medida ORDER BY codigo")
-	det, _ := qAll(db, "SELECT * FROM vw_pedido_detalle WHERE codigo_pedido=? ORDER BY item", id)
+	refs, err := a.pedidoReferences(r, false)
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	clientes, monedas, trabajadores, productos, unidades := refs.options("clientes"), refs.options("monedas"), refs.options("trabajadores"), refs.options("productos"), refs.options("unidades")
+	det, err := pedidoLocalLines(db, id)
+	if err != nil {
+		http.Error(w, "No se pudo consultar el detalle del pedido", 500)
+		return
+	}
 	filas := pedidoFilasVacias()
 	for i, d := range det {
 		if i >= 5 {
@@ -287,6 +331,11 @@ func (a *App) hPedidoEditSave(w http.ResponseWriter, r *http.Request) {
 	if moneda == "" {
 		moneda = "PEN"
 	}
+	f.Set("moneda_codigo", moneda)
+	if err := a.validatePedidoReferences(r, f); err != nil {
+		pedidoReferenceValidationError(w, r, err)
+		return
+	}
 	vendedor := f.Get("vendedor_responsable")
 	var vendVal any
 	if vendedor == "" {
@@ -328,10 +377,22 @@ func (a *App) hPedidoDelete(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/pedidos/"+id, "Conserva la trazabilidad: cancela el pedido web en lugar de eliminarlo.", "warning")
 		return
 	}
-	var nDesp, nResv, nApl int
-	_ = db.QueryRow(`SELECT COUNT(*) FROM despachos WHERE codigo_pedido=?`, id).Scan(&nDesp)
-	_ = db.QueryRow(`SELECT COUNT(*) FROM reservas_inventario WHERE codigo_pedido=?`, id).Scan(&nResv)
-	_ = db.QueryRow(`SELECT COUNT(*) FROM aplicaciones_pago WHERE codigo_pedido=?`, id).Scan(&nApl)
+	var nDesp int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM despachos WHERE codigo_pedido=?`, id).Scan(&nDesp); err != nil {
+		http.Error(w, "No se pudieron comprobar los despachos", 500)
+		return
+	}
+	reservas, err := a.referenceRows(r, "inventario/referencias/reservas-pedido", url.Values{"pedido": {id}})
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	pagos, err := a.referenceRows(r, "pagos/referencias/pagos-pedido", url.Values{"pedido": {id}})
+	if err != nil {
+		soaDependencyUnavailable(w, r, err)
+		return
+	}
+	nResv, nApl := len(reservas), len(pagos)
 	if nDesp > 0 || nResv > 0 || nApl > 0 {
 		msg := "No se puede eliminar: tiene "
 		parts := []string{}

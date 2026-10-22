@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -29,6 +30,7 @@ func parseTemplates() (*TemplateMap, error) {
 		"dateTf":   dateTimeFmt,
 		"statusBG": statusBadge,
 		"join":     strings.Join,
+		"lowStock": lowStock,
 	}
 	entries, err := templatesFS.ReadDir("templates")
 	if err != nil {
@@ -98,7 +100,9 @@ func takeFlash(r *http.Request, w http.ResponseWriter) (string, string) {
 	http.SetCookie(w, &http.Cookie{Name: "flash_msg", Value: "", Path: "/", MaxAge: -1})
 	http.SetCookie(w, &http.Cookie{Name: "flash_kind", Value: "", Path: "/", MaxAge: -1})
 	message, err := url.QueryUnescape(msg.Value)
-	if err != nil { message = msg.Value }
+	if err != nil {
+		message = msg.Value
+	}
 	return message, k
 }
 
@@ -129,6 +133,11 @@ func moneyFmt(v any) string {
 	default:
 		return fmt.Sprintf("%v", v)
 	}
+}
+
+func lowStock(v any) bool {
+	n, err := strconv.ParseFloat(strings.TrimSpace(strVal(v)), 64)
+	return err == nil && n <= 5
 }
 
 func dateFmt(v any) string {
@@ -167,10 +176,19 @@ func statusBadge(v any) string {
 
 // migrate crea tablas nuevas si no existen (no rompe BDD existente).
 func (a *App) migrate() error {
- if _,err:=a.db.Exec(purchaseItemsDDL);err!=nil{return err}
- if err:=a.migrateProductCategories();err!=nil{return err}
- if _,err:=a.db.Exec(workerSalaryDDL);err!=nil{return err}
+	if _, err := a.db.Exec(purchaseItemsDDL); err != nil {
+		return err
+	}
+	if err := a.migrateProductCategories(); err != nil {
+		return err
+	}
+	if _, err := a.db.Exec(workerSalaryDDL); err != nil {
+		return err
+	}
 	if err := a.migrateClientProfiles(); err != nil {
+		return err
+	}
+	if err := a.migrateProductStock(); err != nil {
 		return err
 	}
 	stmts := []string{
@@ -203,7 +221,9 @@ func (a *App) migrate() error {
 	}
 
 	// Explicitly authorized initial catalogs and supplier yarns, applied once.
-	if err:=a.migrateYarnInventory();err!=nil{return err}
-	_,err:=a.db.Exec(garmentCompositionDDL)
+	if err := a.migrateYarnInventory(); err != nil {
+		return err
+	}
+	_, err := a.db.Exec(garmentCompositionDDL)
 	return err
 }

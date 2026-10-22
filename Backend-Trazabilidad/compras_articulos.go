@@ -137,6 +137,17 @@ func (a *App) savePurchaseItemsForm(w http.ResponseWriter, r *http.Request, isNe
 			return
 		}
 		var count int
+		if a.soa != nil {
+			var receipts bool
+			if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM soa_compra_recepciones WHERE codigo_compra=?)`, code).Scan(&receipts); err != nil {
+				abort("No se pudo comprobar la sincronización")
+				return
+			}
+			if receipts {
+				abort("Esta compra tiene recepciones pendientes o confirmadas; no se reemplazan sus datos originales.")
+				return
+			}
+		}
 		if err = tx.QueryRow("SELECT count(*) FROM compra_materias_detalle WHERE codigo_compra=?", code).Scan(&count); err != nil {
 			abort("No se pudieron comprobar los hilos existentes")
 			return

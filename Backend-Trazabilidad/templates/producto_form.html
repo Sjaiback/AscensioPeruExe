@@ -55,6 +55,11 @@
               <option value="DESCONTINUADO" {{ if eq $es "DESCONTINUADO" }}selected{{ end }}>DESCONTINUADO</option>
             </select>
           </div>
+          <div class="col-md-4">
+            <label class="form-label">Unidades listas para vender</label>
+            <input type="number" name="stock_inicial" value="{{ .Stock }}" class="form-control" min="0" step="1">
+            <div class="form-text">Stock comercial, separado de lotes y trazabilidad.</div>
+          </div>
           <div class="col-md-6">
             <label class="form-label">Colección / Temporada</label>
             <div class="input-group">
@@ -149,7 +154,7 @@
     <div class="card" id="yarn-composition-editor">
       <div class="card-header">Composición de la prenda</div>
       <div class="card-body">
-        <p class="small text-muted">Elige los hilos y el porcentaje que aporta cada uno, por peso. Deben sumar 100 %.</p>
+        <p class="small text-muted">Elige los hilos y el porcentaje que aporta cada uno, por peso. Deben sumar 100 %. Registra también los gramos útiles y la merma por prenda: ambos se descontarán del inventario al pasar un pedido a producción.</p>
         {{ if .LegacyComposition }}<div class="alert alert-warning small">Esta prenda tiene una composición anterior por fibras. Selecciona sus hilos para recalcularla; no se reemplazará hasta guardar.</div>{{ end }}
         <div data-cards></div>
         <button class="btn btn-outline-primary btn-sm mb-3" type="button" data-add>+ Añadir hilo</button>

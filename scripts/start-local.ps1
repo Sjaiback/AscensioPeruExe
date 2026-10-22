@@ -1,4 +1,8 @@
-param([switch]$Restart)
+param([switch]$Restart,[switch]$Monolith)
+if(-not $Monolith){
+ & (Join-Path $PSScriptRoot 'start-soa.ps1') -Restart:$Restart
+ return
+}
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskEnv=Join-Path $taskRoot 'Backend-Ascencio\.env'

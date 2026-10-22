@@ -17,12 +17,13 @@ func (a *App) hLotesList(w http.ResponseWriter, r *http.Request) {
 		FROM lotes l
 		LEFT JOIN productos p ON p.codigo_producto=l.codigo_producto
 		LEFT JOIN materias_primas m ON m.codigo_materia=l.codigo_materia
-		LEFT JOIN unidades_medida u ON u.codigo=l.unidad_codigo`
+		LEFT JOIN unidades_medida u ON u.codigo=l.unidad_codigo
+		WHERE l.tipo_lote='PRODUCTO_TERMINADO'`
 	args := []any{}
 	if buscar != "" {
-		sqlStr += ` WHERE l.codigo_lote LIKE ? OR p.nombre_comercial LIKE ? OR m.nombre LIKE ? OR l.estado LIKE ?`
+		sqlStr += ` AND (l.codigo_lote LIKE ? OR p.nombre_comercial LIKE ? OR l.estado LIKE ?)`
 		b := "%" + buscar + "%"
-		args = append(args, b, b, b, "%"+buscar+"%")
+		args = append(args, b, b, "%"+buscar+"%")
 	}
 	sqlStr += ` ORDER BY l.fecha_produccion_recepcion DESC LIMIT 100`
 	rows, err := qAll(db, sqlStr, args...)
@@ -64,10 +65,9 @@ func (a *App) hLoteNuevoSave(w http.ResponseWriter, r *http.Request) {
 	if codigo == "" {
 		codigo, _ = nextCode(db, "lotes", "codigo_lote", "LOT-")
 	}
-	tipoLote := f.Get("tipo_lote")
-	if tipoLote == "" {
-		tipoLote = "PRODUCTO_TERMINADO"
-	}
+	// Este módulo registra únicamente prendas terminadas. La materia prima
+	// se recibe y controla por separado en /inventario.
+	tipoLote := "PRODUCTO_TERMINADO"
 	fecha := f.Get("fecha_produccion_recepcion")
 	if fecha == "" {
 		fecha = "2026-01-01 00:00:00"
@@ -84,13 +84,8 @@ func (a *App) hLoteNuevoSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var codigoProducto, codigoMateria any
-	if tipoLote == "PRODUCTO_TERMINADO" {
-		codigoProducto = f.Get("codigo_producto")
-		codigoMateria = nil
-	} else {
-		codigoProducto = nil
-		codigoMateria = f.Get("codigo_materia")
-	}
+	codigoProducto = f.Get("codigo_producto")
+	codigoMateria = nil
 
 	_, err = db.Exec(`INSERT INTO lotes(codigo_lote,tipo_lote,codigo_producto,codigo_materia,fecha_produccion_recepcion,cantidad_inicial,unidad_codigo,estado)
 		VALUES (?,?,?,?,?,?,?,?)`,
@@ -192,18 +187,10 @@ func (a *App) hLoteEditSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := r.PostForm
-	tipoLote := f.Get("tipo_lote")
-	if tipoLote == "" {
-		tipoLote = "PRODUCTO_TERMINADO"
-	}
+	tipoLote := "PRODUCTO_TERMINADO"
 	var codigoProducto, codigoMateria any
-	if tipoLote == "PRODUCTO_TERMINADO" {
-		codigoProducto = f.Get("codigo_producto")
-		codigoMateria = nil
-	} else {
-		codigoProducto = nil
-		codigoMateria = f.Get("codigo_materia")
-	}
+	codigoProducto = f.Get("codigo_producto")
+	codigoMateria = nil
 
 	_, err := db.Exec(`UPDATE lotes SET tipo_lote=?, codigo_producto=?, codigo_materia=?, fecha_produccion_recepcion=?, cantidad_inicial=?, unidad_codigo=?, estado=? WHERE codigo_lote=?`,
 		tipoLote, codigoProducto, codigoMateria, f.Get("fecha_produccion_recepcion"),
