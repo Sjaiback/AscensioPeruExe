@@ -11,19 +11,33 @@ import (
 func (a *App) hPedidosList(w http.ResponseWriter, r *http.Request) {
 	db := a.db
 	buscar := r.URL.Query().Get("buscar")
+	canal := r.URL.Query().Get("canal")
+	if canal != "" && canal != "WEB" {
+		http.Error(w, "Canal no válido", http.StatusBadRequest)
+		return
+	}
 	sqlStr := `SELECT p.codigo_pedido, p.fecha_hora_recepcion, p.estado, p.canal_ingreso, p.fecha_entrega_prevista, p.moneda_codigo,
 		p.codigo_cliente,p.vendedor_responsable,
 		(SELECT COUNT(*) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS n_items,
 		(SELECT ROUND(SUM(d.cantidad*d.precio_unitario),2) FROM pedido_detalle d WHERE d.codigo_pedido=p.codigo_pedido) AS total
 		FROM pedidos p`
 	args := []any{}
+	if canal == "WEB" {
+		sqlStr += ` WHERE p.canal_ingreso = ?`
+		args = append(args, canal)
+	}
 	refs, err := a.pedidoReferences(r, false)
 	if err != nil {
 		soaDependencyUnavailable(w, r, err)
 		return
 	}
 	if buscar != "" {
-		sqlStr += ` WHERE (p.codigo_pedido LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
+		if canal == "WEB" {
+			sqlStr += ` AND (`
+		} else {
+			sqlStr += ` WHERE (`
+		}
+		sqlStr += `p.codigo_pedido LIKE ? OR lower(p.estado) LIKE ? OR p.canal_ingreso LIKE ?`
 		b := "%" + buscar + "%"
 		args = append(args, b, "%"+lowerStr(buscar)+"%", b)
 		for _, client := range refs["clientes"] {
@@ -45,7 +59,7 @@ func (a *App) hPedidosList(w http.ResponseWriter, r *http.Request) {
 		row["vendedor_nombre"] = refs.name("trabajadores", strVal(row["vendedor_responsable"]))
 	}
 	data := map[string]any{
-		"Active": "/pedidos", "Nav": nav("/pedidos"), "Rows": rows, "Buscar": buscar,
+		"Active": "/pedidos", "Nav": nav("/pedidos"), "Rows": rows, "Buscar": buscar, "Canal": canal,
 	}
 	a.render(w, r, "pedidos_list", data)
 }

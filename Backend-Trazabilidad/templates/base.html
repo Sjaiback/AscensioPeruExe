@@ -26,6 +26,19 @@ body{background:#f4f6f9}
 .badge{font-weight:500;font-size:.75rem}
 .page-header{border-bottom:1px solid #dee2e6;padding-bottom:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;gap:.5rem}
 .detail-section .card-header{font-size:.9rem;background:#f8f9fa}
+.sidebar-group>summary{font-size:.79rem;letter-spacing:0;text-transform:none;color:#c2cbd4;padding:.8rem 1rem;line-height:1.4}
+.sidebar-group[open]>summary{color:#fff}.sidebar .nav-link{font-size:.86rem;padding:.65rem 1rem}.sidebar .nav-link i{font-size:1rem}
+.workspace-breadcrumb{display:flex;gap:.6rem;align-items:center;font-size:.82rem;margin:.15rem 0 1.5rem;color:#637185;flex-wrap:wrap}.workspace-breadcrumb a{color:#345c7a;text-decoration:none}.workspace-breadcrumb a:hover{text-decoration:underline}
+.workspace-header{margin:.5rem 0 2rem;max-width:760px}.workspace-eyebrow{font-size:.75rem;font-weight:700;color:#526a80;letter-spacing:.06em;margin-bottom:.6rem}.workspace-header h1{font-size:clamp(1.6rem,2.8vw,2.3rem);font-weight:700;color:#203549;letter-spacing:-.035em;line-height:1.2}.workspace-header h1 i{font-size:.85em;margin-right:.3rem}.workspace-header p{color:#627285;font-size:1rem;line-height:1.6;margin:.75rem 0 0}
+.workspace-group{margin-bottom:1.8rem}.workspace-group-title{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:#5c6d7e;display:flex;align-items:center;gap:1rem;margin-bottom:.8rem}.workspace-group-title:after{content:'';height:1px;flex:1;background:#dce3e9}
+.workspace-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.workspace-tile{--area-ink:#335c7c;--area-tint:#edf3f8;display:flex;align-items:flex-start;gap:1rem;padding:1.35rem 1.2rem;background:#fff;border:1px solid #dce3e9;border-radius:.8rem;color:#203549;text-decoration:none;min-height:150px;transition:border-color .16s,box-shadow .16s}.workspace-tile:hover{color:#203549;border-color:var(--area-ink);box-shadow:0 4px 14px #243f5610}.workspace-tile-icon{width:44px;height:44px;border-radius:.65rem;display:grid;place-items:center;flex-shrink:0;background:var(--area-tint);color:var(--area-ink);font-size:1.4rem}.workspace-tile-body{min-width:0;flex:1}.workspace-tile h3{font-size:1.05rem;font-weight:700;line-height:1.35;margin:.15rem 0 .45rem}.workspace-tile-body>span{font-size:.85rem;line-height:1.55;color:#657487;display:block}.workspace-arrow{font-size:.95rem;color:#7c8b99;flex-shrink:0}.workspace-tile-variantes{--area-ink:#735a7b}.workspace-tile-web{--area-ink:#315c88;--area-tint:#eaf1fb}.workspace-tile-productos{--area-ink:#765582;--area-tint:#f3eef6}.workspace-tile-materia-prima{--area-ink:#287363;--area-tint:#e8f4ef}.workspace-tile-prendas{--area-ink:#2b667a;--area-tint:#e9f3f5}.workspace-tile-compras{--area-ink:#8a6630;--area-tint:#f8f2e7}
+.workspace-home-hint{color:#6b7a89;font-size:.83rem;margin:2rem 0 1rem}.workspace-home-hint i{margin-right:.35rem}
+.workspace-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:1050px}.workspace-action{display:flex;align-items:flex-start;gap:1rem;padding:1.4rem;background:#fff;border:1px solid #dce3e9;border-radius:.8rem;color:#203549;text-decoration:none}.workspace-action:hover{border-color:#426c89;color:#203549;box-shadow:0 4px 14px #243f5610}.workspace-action>div{min-width:0;flex:1}.workspace-action h2{font-size:1.05rem;font-weight:700;line-height:1.4;margin:0 0 .4rem}.workspace-action p{font-size:.9rem;color:#657487;line-height:1.6;margin:0}.workspace-action-icon{font-size:1.45rem;color:#426c89}.workspace-note{max-width:1050px;display:flex;align-items:flex-start;gap:.8rem;margin:1.5rem 0;color:#546a7d;background:#edf2f6;padding:1rem 1.2rem;border-radius:.6rem}.workspace-note p{font-size:.88rem;line-height:1.65;margin:0}.workspace-note>i{margin-top:.15rem;flex-shrink:0}
+.workspace-sync{max-width:1050px;border-top:1px solid #dce3e9;margin-top:2rem;padding-top:1.5rem}.workspace-sync h2{font-size:1rem;font-weight:700;margin-bottom:1.2rem}.workspace-sync dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.workspace-sync dt{font-size:.78rem;color:#627285;font-weight:500}.workspace-sync dd{font-size:1.5rem;font-weight:700;margin-top:.3rem;color:#203549}.workspace-sync .workspace-sync-date{font-size:1rem;line-height:1.7}
+a.workspace-tile:focus-visible,a.workspace-action:focus-visible,.workspace-breadcrumb a:focus-visible,.sidebar summary:focus-visible,.sidebar .nav-link:focus-visible{outline:3px solid #2478af;outline-offset:4px}
+@media(max-width:1199.98px){.workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575.98px){.workspace-grid,.workspace-actions,.workspace-sync dl{grid-template-columns:1fr}.workspace-tile{min-height:0;padding:1.1rem}.workspace-header{margin-bottom:1.5rem}.workspace-group{margin-bottom:1.5rem}.workspace-action{padding:1.1rem}.workspace-tile h3{font-size:1rem}}
+@media(prefers-reduced-motion:reduce){.workspace-tile,.workspace-action{transition:none}}
 @media (max-width:575.98px){
   .nav-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .nav-tabs::-webkit-scrollbar{display:none}
@@ -64,22 +77,25 @@ body{background:#f4f6f9}
   <a class="d-none d-lg-block text-white text-decoration-none px-3 py-3 sidebar-brand" href="/">
     <i class="bi bi-diagram-3-fill text-primary"></i>
     <strong class="ms-1">Ascencio ERP</strong>
-    <small class="d-block text-secondary ms-4" style="font-size:.72rem">Clientes · compras · inventario · pedidos</small>
+    <small class="d-block text-secondary ms-4" style="font-size:.72rem">ERP / CRM · Áreas de trabajo</small>
   </a>
-  <ul class="nav flex-column mt-2 mb-4">
+  <div class="mt-2 mb-4" aria-label="Áreas del ERP">
   {{ range $item := .Nav }}
     {{ if $item.SectionStart }}{{ if gt $item.SectionIndex 0 }}</ul></details>{{ end }}<details class="sidebar-group" {{ if $item.SectionOpen }}open{{ end }}><summary>{{ $item.Section }}</summary><ul class="nav flex-column">{{ end }}
     <li class="nav-item">
       <a class="nav-link {{ if eq $active $item.URL }}active{{ end }}" href="{{ $item.URL }}">
-        <i class="bi {{ $item.Icon }}"></i>{{ $item.Label }}
+        <i class="bi {{ $item.Icon }}" aria-hidden="true"></i>{{ $item.Label }}
       </a>
     </li>
   {{ end }}
   </ul></details>
-  </ul>
+  </div>
   </div>
 </nav>
 <main class="col-12 col-lg-10 px-3 px-lg-4 py-3 main-content">
+{{ with .CurrentArea }}
+<nav class="workspace-breadcrumb" aria-label="Ubicación"><a href="/"><i class="bi bi-grid" aria-hidden="true"></i> Todas las áreas</a><span aria-hidden="true">/</span><a href="{{ .URL }}">{{ .Label }}</a></nav>
+{{ end }}
 {{ with .flash }}
   <div class="alert alert-{{ .kind }} alert-dismissible fade show" role="alert">
     {{ .message }}

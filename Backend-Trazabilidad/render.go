@@ -63,6 +63,17 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, name string, data m
 	if data == nil {
 		data = map[string]any{}
 	}
+	area, hasArea := dashboardAreaForPath(r.URL.Path)
+	if r.URL.Path == "/" {
+		area, hasArea = dashboardAreaByKey(r.URL.Query().Get("area"))
+	} else if r.URL.Path == "/pedidos" && r.URL.Query().Get("canal") == "WEB" {
+		area, hasArea = dashboardAreaByKey("web")
+		data["Active"] = "/pedidos?canal=WEB"
+		data["Nav"] = nav("/pedidos?canal=WEB")
+	}
+	if hasArea {
+		data["CurrentArea"] = area
+	}
 	msg, kind := takeFlash(r, w)
 	if msg != "" {
 		data["flash"] = map[string]string{"message": msg, "kind": kind}

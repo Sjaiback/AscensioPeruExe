@@ -1,5 +1,7 @@
 package main
 
+import "strings"
+
 // NavItem es un elemento del menú lateral.
 type NavItem struct {
 	URL          string
@@ -13,20 +15,17 @@ type NavItem struct {
 
 // nav retorna el menú con el ítem activo marcado.
 func nav(active string) []NavItem {
-	items := []NavItem{
-		{URL: "/", Icon: "bi-speedometer2", Label: "Resumen", Section: "Inicio"},
-		{URL: "/pedidos", Icon: "bi-cart3", Label: "Pedidos", Section: "Comercial"},
-		{URL: "/clientes", Icon: "bi-person-hearts", Label: "Clientes", Section: "Comercial"},
-		{URL: "/productos", Icon: "bi-box-seam", Label: "Productos", Section: "Catálogo"},
-		{URL: "/lotes", Icon: "bi-stack", Label: "Inventario de prendas", Section: "Logística e inventario"},
-		{URL: "/stock-productos", Icon: "bi-shop", Label: "Stock comercial", Section: "Logística e inventario"},
-		{URL: "/inventario", Icon: "bi-boxes", Label: "Materia prima · hilos", Section: "Logística e inventario"},
-		{URL: "/compras", Icon: "bi-bag-check", Label: "Compras", Section: "Abastecimiento"},
-		{URL: "/proveedores", Icon: "bi-truck", Label: "Proveedores", Section: "Abastecimiento"},
-		{URL: "/pagos", Icon: "bi-cash-stack", Label: "Pagos y comprobantes", Section: "Finanzas"},
-		{URL: "/trabajadores", Icon: "bi-people-fill", Label: "Trabajadores", Section: "Personas"},
-		{URL: "/roles", Icon: "bi-person-badge", Label: "Roles", Section: "Personas"},
-		{URL: "/incidentes", Icon: "bi-exclamation-triangle", Label: "Incidentes", Section: "Personas"},
+	items := []NavItem{{URL: "/", Icon: "bi-grid", Label: "Todas las áreas", Section: "Inicio"}}
+	for _, area := range dashboardAreas() {
+		items = append(items, NavItem{URL: area.URL(), Icon: area.Icon, Label: "Abrir área", Section: area.Label})
+		for _, link := range area.Links {
+			// Shortcuts may cross areas; keep each operational module in its own menu.
+			owner, ok := dashboardAreaForPath(link.URL)
+			webOrders := area.Key == "web" && link.URL == "/pedidos?canal=WEB"
+			if webOrders || (ok && owner.Key == area.Key && !strings.Contains(strings.TrimPrefix(link.URL, "/"), "/")) {
+				items = append(items, NavItem{URL: link.URL, Icon: link.Icon, Label: link.Label, Section: area.Label})
+			}
+		}
 	}
 	if active == "" {
 		active = "/"
