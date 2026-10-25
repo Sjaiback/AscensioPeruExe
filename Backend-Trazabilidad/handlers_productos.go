@@ -101,10 +101,16 @@ func (a *App) hProductoNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos/nuevo", err.Error(), "danger")
 		return
 	}
+	// El código visible y el SKU interno representan el mismo identificador.
+	// Si el formulario no envía un SKU separado, heredamos el código generado.
+	skuInterno := strings.TrimSpace(f.Get("sku_interno"))
+	if skuInterno == "" {
+		skuInterno = codigo
+	}
 	_, err = tx.Exec(`INSERT INTO productos(codigo_producto,nombre_comercial,familia_codigo,coleccion_temporada,estado,unidad_inventario,sku_interno,fecha_alta,responsable_catalogo)
 		VALUES (?,?,NULLIF(?,''),?,?,?,NULLIF(?,''),COALESCE(NULLIF(?,'')::date,current_date),?)`,
 		codigo, f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
-		estado, f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal)
+		estado, f.Get("unidad_inventario"), skuInterno, f.Get("fecha_alta"), respVal)
 	if err != nil {
 		tx.Rollback()
 		redirectMsg(w, r, "/productos/nuevo", "Error al guardar producto: "+err.Error(), "danger")
@@ -285,9 +291,13 @@ func (a *App) hProductoEditSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/productos/"+id+"/editar", err.Error(), "danger")
 		return
 	}
+	skuInterno := strings.TrimSpace(f.Get("sku_interno"))
+	if skuInterno == "" {
+		skuInterno = id
+	}
 	_, err = tx.Exec(`UPDATE productos SET nombre_comercial=?, familia_codigo=NULLIF(?,''), coleccion_temporada=?, estado=?, unidad_inventario=?, sku_interno=NULLIF(?,''), fecha_alta=COALESCE(NULLIF(?,'')::date,fecha_alta), responsable_catalogo=? WHERE codigo_producto=?`,
 		f.Get("nombre_comercial"), f.Get("familia_codigo"), f.Get("coleccion_temporada"),
-		f.Get("estado"), f.Get("unidad_inventario"), f.Get("sku_interno"), f.Get("fecha_alta"), respVal, id)
+		f.Get("estado"), f.Get("unidad_inventario"), skuInterno, f.Get("fecha_alta"), respVal, id)
 	if err != nil {
 		tx.Rollback()
 		redirectMsg(w, r, "/productos/"+id+"/editar", "Error: "+err.Error(), "danger")
