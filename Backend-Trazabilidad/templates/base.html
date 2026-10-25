@@ -3,120 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ascencio ERP · Administración</title>
+<title>{{ .Page.Title }} · Taller Ascencio</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-<style>
-body{background:#f4f6f9}
-.sidebar{background:linear-gradient(180deg,#1a1d21 0%,#212529 100%)}
-.sidebar .nav-link{color:#adb5bd;padding:.85rem 1.15rem;font-size:1.05rem;border-left:3px solid transparent;transition:all .15s}
-.sidebar .nav-link:hover,.sidebar .nav-link.active{color:#fff;background:rgba(255,255,255,.08);border-left-color:#0d6efd}
-.sidebar .nav-link i{width:24px;text-align:center;margin-right:.55rem;font-size:1.15rem}
-.sidebar-group{border:0;margin:0;padding:0}.sidebar-group>summary{list-style:none;cursor:pointer;color:#7f8b96;font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:1rem 1.15rem .3rem}.sidebar-group>summary::-webkit-details-marker{display:none}.sidebar-group>summary:after{content:'⌄';float:right;color:#66717c;font-size:.8rem}.sidebar-group:not([open])>summary:after{content:'›'}.sidebar-group:first-child>summary{padding-top:.55rem}
-.sidebar-brand{border-bottom:1px solid rgba(255,255,255,.1)}
-.main-content{min-height:100vh}
-.main-content{min-width:0;max-width:1600px;margin-inline:auto}
-.table-responsive{max-width:100%}
-.card-body,.row>*{min-width:0}
-.form-control,.form-select{min-height:42px}
-.table td{overflow-wrap:anywhere}
-.card{border:none;box-shadow:0 1px 3px rgba(0,0,0,.08);border-radius:.5rem}
-.card-header{background:#fff;border-bottom:1px #eee;font-weight:600}
-.table th{font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;color:#6c757d;white-space:nowrap}
-.badge{font-weight:500;font-size:.75rem}
-.page-header{border-bottom:1px solid #dee2e6;padding-bottom:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;gap:.5rem}
-.detail-section .card-header{font-size:.9rem;background:#f8f9fa}
-.sidebar-group>summary{font-size:.79rem;letter-spacing:0;text-transform:none;color:#c2cbd4;padding:.8rem 1rem;line-height:1.4}
-.sidebar-group[open]>summary{color:#fff}.sidebar .nav-link{font-size:.86rem;padding:.65rem 1rem}.sidebar .nav-link i{font-size:1rem}
-.workspace-breadcrumb{display:flex;gap:.6rem;align-items:center;font-size:.82rem;margin:.15rem 0 1.5rem;color:#637185;flex-wrap:wrap}.workspace-breadcrumb a{color:#345c7a;text-decoration:none}.workspace-breadcrumb a:hover{text-decoration:underline}
-.workspace-header{margin:.5rem 0 2rem;max-width:760px}.workspace-eyebrow{font-size:.75rem;font-weight:700;color:#526a80;letter-spacing:.06em;margin-bottom:.6rem}.workspace-header h1{font-size:clamp(1.6rem,2.8vw,2.3rem);font-weight:700;color:#203549;letter-spacing:-.035em;line-height:1.2}.workspace-header h1 i{font-size:.85em;margin-right:.3rem}.workspace-header p{color:#627285;font-size:1rem;line-height:1.6;margin:.75rem 0 0}
-.workspace-group{margin-bottom:1.8rem}.workspace-group-title{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:#5c6d7e;display:flex;align-items:center;gap:1rem;margin-bottom:.8rem}.workspace-group-title:after{content:'';height:1px;flex:1;background:#dce3e9}
-.workspace-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.workspace-tile{--area-ink:#335c7c;--area-tint:#edf3f8;display:flex;align-items:flex-start;gap:1rem;padding:1.35rem 1.2rem;background:#fff;border:1px solid #dce3e9;border-radius:.8rem;color:#203549;text-decoration:none;min-height:150px;transition:border-color .16s,box-shadow .16s}.workspace-tile:hover{color:#203549;border-color:var(--area-ink);box-shadow:0 4px 14px #243f5610}.workspace-tile-icon{width:44px;height:44px;border-radius:.65rem;display:grid;place-items:center;flex-shrink:0;background:var(--area-tint);color:var(--area-ink);font-size:1.4rem}.workspace-tile-body{min-width:0;flex:1}.workspace-tile h3{font-size:1.05rem;font-weight:700;line-height:1.35;margin:.15rem 0 .45rem}.workspace-tile-body>span{font-size:.85rem;line-height:1.55;color:#657487;display:block}.workspace-arrow{font-size:.95rem;color:#7c8b99;flex-shrink:0}.workspace-tile-variantes{--area-ink:#735a7b}.workspace-tile-web{--area-ink:#315c88;--area-tint:#eaf1fb}.workspace-tile-productos{--area-ink:#765582;--area-tint:#f3eef6}.workspace-tile-materia-prima{--area-ink:#287363;--area-tint:#e8f4ef}.workspace-tile-prendas{--area-ink:#2b667a;--area-tint:#e9f3f5}.workspace-tile-compras{--area-ink:#8a6630;--area-tint:#f8f2e7}
-.workspace-home-hint{color:#6b7a89;font-size:.83rem;margin:2rem 0 1rem}.workspace-home-hint i{margin-right:.35rem}
-.workspace-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:1050px}.workspace-action{display:flex;align-items:flex-start;gap:1rem;padding:1.4rem;background:#fff;border:1px solid #dce3e9;border-radius:.8rem;color:#203549;text-decoration:none}.workspace-action:hover{border-color:#426c89;color:#203549;box-shadow:0 4px 14px #243f5610}.workspace-action>div{min-width:0;flex:1}.workspace-action h2{font-size:1.05rem;font-weight:700;line-height:1.4;margin:0 0 .4rem}.workspace-action p{font-size:.9rem;color:#657487;line-height:1.6;margin:0}.workspace-action-icon{font-size:1.45rem;color:#426c89}.workspace-note{max-width:1050px;display:flex;align-items:flex-start;gap:.8rem;margin:1.5rem 0;color:#546a7d;background:#edf2f6;padding:1rem 1.2rem;border-radius:.6rem}.workspace-note p{font-size:.88rem;line-height:1.65;margin:0}.workspace-note>i{margin-top:.15rem;flex-shrink:0}
-.workspace-sync{max-width:1050px;border-top:1px solid #dce3e9;margin-top:2rem;padding-top:1.5rem}.workspace-sync h2{font-size:1rem;font-weight:700;margin-bottom:1.2rem}.workspace-sync dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.workspace-sync dt{font-size:.78rem;color:#627285;font-weight:500}.workspace-sync dd{font-size:1.5rem;font-weight:700;margin-top:.3rem;color:#203549}.workspace-sync .workspace-sync-date{font-size:1rem;line-height:1.7}
-a.workspace-tile:focus-visible,a.workspace-action:focus-visible,.workspace-breadcrumb a:focus-visible,.sidebar summary:focus-visible,.sidebar .nav-link:focus-visible{outline:3px solid #2478af;outline-offset:4px}
-@media(max-width:1199.98px){.workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:575.98px){.workspace-grid,.workspace-actions,.workspace-sync dl{grid-template-columns:1fr}.workspace-tile{min-height:0;padding:1.1rem}.workspace-header{margin-bottom:1.5rem}.workspace-group{margin-bottom:1.5rem}.workspace-action{padding:1.1rem}.workspace-tile h3{font-size:1rem}}
-@media(prefers-reduced-motion:reduce){.workspace-tile,.workspace-action{transition:none}}
-@media (max-width:575.98px){
-  .nav-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .nav-tabs::-webkit-scrollbar{display:none}
-  .nav-tabs .nav-link{white-space:nowrap}
-  .header-btns{flex-wrap:wrap}
-}
-@media (min-width:992px){
-  .sidebar{height:100vh;position:sticky;top:0;overflow-y:auto}
-}
-</style>
+<style>{{ erpCSS }}</style>
 </head>
 <body>
+<a class="erp-skip" href="#contenido">Ir al contenido</a>
 {{ $active := .Active }}
-<!-- Barra móvil (solo pantallas pequeñas) -->
-<nav class="navbar navbar-dark d-lg-none sticky-top" style="background:#1a1d21">
-  <div class="container-fluid px-3">
-    <a class="navbar-brand d-flex align-items-center" href="/">
-      <i class="bi bi-diagram-3-fill text-primary me-1"></i>
-      <strong>Ascencio ERP</strong>
-    </a>
-    <button class="navbar-toggler border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Abrir menú">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+<aside class="erp-sidebar offcanvas-lg offcanvas-start" id="sidebarOffcanvas" tabindex="-1" aria-label="Menú del taller">
+  <div class="offcanvas-header d-lg-none"><strong>Taller Ascencio</strong><button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Cerrar menú"></button></div>
+  <div class="offcanvas-body">
+    <a class="erp-brand" href="/"><span class="erp-brand-mark" aria-hidden="true">A<span>·</span></span><span><strong>ascencio</strong><small>Gestión del taller</small></span></a>
+    <nav aria-label="Navegación principal" class="erp-nav">
+    {{ range .Nav }}
+      {{ if .SectionStart }}<div class="erp-nav-group">{{ .Section }}</div>{{ end }}
+      <a class="erp-nav-link {{ if or (eq $active .URL) (and (eq $active "/pedidos?canal=WEB") (eq .URL "/?area=web")) }}active{{ end }}" href="{{ .URL }}" {{ if or (eq $active .URL) (and (eq $active "/pedidos?canal=WEB") (eq .URL "/?area=web")) }}aria-current="page"{{ end }}><i class="bi {{ .Icon }}" aria-hidden="true"></i><span>{{ .Label }}</span></a>
+    {{ end }}
+    </nav>
+    <div class="erp-sidebar-footer"><i class="bi bi-flower1" aria-hidden="true"></i><span>Hecho para el trabajo<br>de cada día.</span></div>
   </div>
-</nav>
-
-<div class="container-fluid p-0">
-<div class="row g-0">
-<!-- Sidebar: offcanvas en móvil, fija en desktop (≥992px) -->
-<nav class="col-lg-2 sidebar offcanvas-lg offcanvas-start p-0" id="sidebarOffcanvas" tabindex="-1">
-  <div class="offcanvas-header d-lg-none" style="border-bottom:1px solid rgba(255,255,255,.1)">
-    <strong class="text-white"><i class="bi bi-diagram-3-fill text-primary me-1"></i> Ascencio ERP</strong>
-    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Cerrar"></button>
-  </div>
-  <div class="offcanvas-body p-0 d-flex flex-column">
-  <a class="d-none d-lg-block text-white text-decoration-none px-3 py-3 sidebar-brand" href="/">
-    <i class="bi bi-diagram-3-fill text-primary"></i>
-    <strong class="ms-1">Ascencio ERP</strong>
-    <small class="d-block text-secondary ms-4" style="font-size:.72rem">ERP / CRM · Áreas de trabajo</small>
-  </a>
-  <div class="mt-2 mb-4" aria-label="Áreas del ERP">
-  {{ range $item := .Nav }}
-    {{ if $item.SectionStart }}{{ if gt $item.SectionIndex 0 }}</ul></details>{{ end }}<details class="sidebar-group" {{ if $item.SectionOpen }}open{{ end }}><summary>{{ $item.Section }}</summary><ul class="nav flex-column">{{ end }}
-    <li class="nav-item">
-      <a class="nav-link {{ if eq $active $item.URL }}active{{ end }}" href="{{ $item.URL }}">
-        <i class="bi {{ $item.Icon }}" aria-hidden="true"></i>{{ $item.Label }}
-      </a>
-    </li>
-  {{ end }}
-  </ul></details>
-  </div>
-  </div>
-</nav>
-<main class="col-12 col-lg-10 px-3 px-lg-4 py-3 main-content">
-{{ with .CurrentArea }}
-<nav class="workspace-breadcrumb" aria-label="Ubicación"><a href="/"><i class="bi bi-grid" aria-hidden="true"></i> Todas las áreas</a><span aria-hidden="true">/</span><a href="{{ .URL }}">{{ .Label }}</a></nav>
-{{ end }}
-{{ with .flash }}
-  <div class="alert alert-{{ .kind }} alert-dismissible fade show" role="alert">
-    {{ .message }}
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-  </div>
-{{ end }}
-{{ template "content" . }}
-</main>
+</aside>
+<div class="erp-main">
+  <header class="erp-topbar">
+    <button class="btn erp-menu-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Abrir menú"><i class="bi bi-list" aria-hidden="true"></i></button>
+    <nav aria-label="Ubicación" class="erp-location"><a href="/">Mi taller</a><span aria-hidden="true">/</span><a href="{{ .Page.URL }}" aria-current="page">{{ .Page.Title }}</a></nav>
+    <button type="button" class="erp-search-button" id="erp-search-open"><i class="bi bi-search" aria-hidden="true"></i><span>Buscar una sección</span><kbd>Ctrl K</kbd></button>
+  </header>
+  <main id="contenido" class="erp-content" tabindex="-1">
+    {{ with .flash }}<div class="alert alert-{{ .kind }} alert-dismissible fade show" role="alert">{{ .message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button></div>{{ end }}
+    {{ if ne .Page.URL "/" }}<details class="erp-page-help"><summary><i class="bi bi-question-circle" aria-hidden="true"></i> ¿Qué puedo hacer aquí?</summary><p>{{ .Page.Hint }}</p></details>{{ end }}
+    {{ template "content" . }}
+  </main>
 </div>
-</div>
+<dialog class="erp-search-dialog" id="erp-search-dialog" aria-labelledby="erp-search-title">
+  <div class="erp-search-head"><h2 id="erp-search-title">¿A dónde quieres ir?</h2><button type="button" class="btn-close" id="erp-search-close" aria-label="Cerrar búsqueda"></button></div>
+  <label class="visually-hidden" for="erp-section-search">Nombre de la sección</label><input id="erp-section-search" type="search" placeholder="Por ejemplo: compras, hilos, clientes…" autocomplete="off">
+  <nav aria-label="Resultados de secciones" id="erp-search-results">{{ range .Nav }}<a href="{{ .URL }}" data-section-name="{{ .Label }}"><i class="bi {{ .Icon }}" aria-hidden="true"></i><span>{{ .Label }}</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{{ end }}</nav>
+  <p id="erp-search-empty" hidden>No hay una sección con ese nombre. Prueba con «hilos», «prendas» o «pedidos».</p>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>{{ erpJS }}</script>
 </body>
 </html>
 {{ define "soa_recepciones" }}
 {{ if .RecepcionesSOA }}
-<section class="card mb-4" aria-label="Sincronización de recepciones">
-  <div class="card-header">Recepciones enviadas a Inventario</div>
-  <div class="card-body"><p class="text-muted mb-2">Pendiente: se reintentará automáticamente. Revisión: requiere comprobar la incidencia; no registres de nuevo esos kg. En cada línea, la cantidad pendiente muestra el saldo libre, descontando las recepciones aún sin confirmar.</p></div>
-  <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Referencia</th><th>Línea</th><th>Kg</th><th>Estado</th><th>Intentos</th><th>Incidencia</th></tr></thead><tbody>
-  {{ range .RecepcionesSOA }}<tr><td class="font-monospace">{{ .command_id }}</td><td>{{ .compra_item }}</td><td>{{ .cantidad_kg }}</td><td>{{ .estado }}</td><td>{{ .intentos }}</td><td>{{ .ultimo_error }}</td></tr>{{ end }}
-  </tbody></table></div>
-</section>
+<section class="card mb-4" aria-label="Estado de recepciones"><div class="card-header">Recepciones en proceso</div><div class="card-body"><p class="mb-0">Una recepción pendiente se reintenta automáticamente. Si requiere revisión, comprueba la incidencia antes de registrar nuevamente esos materiales.</p></div><details class="erp-technical"><summary>Ver detalle de sincronización</summary><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Referencia</th><th>Línea</th><th>Kg</th><th>Estado</th><th>Intentos</th><th>Incidencia</th></tr></thead><tbody>{{ range .RecepcionesSOA }}<tr><td class="font-monospace">{{ .command_id }}</td><td>{{ .compra_item }}</td><td>{{ .cantidad_kg }}</td><td>{{ .estado }}</td><td>{{ .intentos }}</td><td>{{ .ultimo_error }}</td></tr>{{ end }}</tbody></table></div></details></section>
 {{ end }}
 {{ end }}

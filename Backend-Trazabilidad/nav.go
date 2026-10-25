@@ -1,7 +1,5 @@
 package main
 
-import "strings"
-
 // NavItem es un elemento del menú lateral.
 type NavItem struct {
 	URL          string
@@ -15,17 +13,24 @@ type NavItem struct {
 
 // nav retorna el menú con el ítem activo marcado.
 func nav(active string) []NavItem {
-	items := []NavItem{{URL: "/", Icon: "bi-grid", Label: "Todas las áreas", Section: "Inicio"}}
-	for _, area := range dashboardAreas() {
-		items = append(items, NavItem{URL: area.URL(), Icon: area.Icon, Label: "Abrir área", Section: area.Label})
-		for _, link := range area.Links {
-			// Shortcuts may cross areas; keep each operational module in its own menu.
-			owner, ok := dashboardAreaForPath(link.URL)
-			webOrders := area.Key == "web" && link.URL == "/pedidos?canal=WEB"
-			if webOrders || (ok && owner.Key == area.Key && !strings.Contains(strings.TrimPrefix(link.URL, "/"), "/")) {
-				items = append(items, NavItem{URL: link.URL, Icon: link.Icon, Label: link.Label, Section: area.Label})
-			}
-		}
+	items := []NavItem{
+		{URL: "/", Icon: "bi-house-door", Label: "Inicio", Section: "Mi taller"},
+		{URL: "/pedidos", Icon: "bi-bag", Label: "Pedidos", Section: "Ventas"},
+		{URL: "/clientes", Icon: "bi-person", Label: "Clientes", Section: "Ventas"},
+		{URL: "/?area=web", Icon: "bi-globe2", Label: "Tienda web", Section: "Ventas"},
+		{URL: "/productos", Icon: "bi-grid", Label: "Prendas y fichas", Section: "Taller"},
+		{URL: "/inventario", Icon: "bi-boxes", Label: "Hilos y materiales", Section: "Taller"},
+		{URL: "/stock-productos", Icon: "bi-shop", Label: "Prendas para vender", Section: "Taller"},
+		{URL: "/lotes", Icon: "bi-layers", Label: "Lotes de prendas", Section: "Taller"},
+		{URL: "/compras", Icon: "bi-basket", Label: "Compras", Section: "Taller"},
+		{URL: "/proveedores", Icon: "bi-truck", Label: "Proveedores", Section: "Taller"},
+		{URL: "/pagos", Icon: "bi-wallet2", Label: "Pagos", Section: "Administración"},
+		{URL: "/trabajadores", Icon: "bi-people", Label: "Equipo", Section: "Administración"},
+		{URL: "/roles", Icon: "bi-person-badge", Label: "Cargos y funciones", Section: "Administración"},
+		{URL: "/incidentes", Icon: "bi-flag", Label: "Incidentes", Section: "Administración"},
+	}
+	if active == "/pedidos?canal=WEB" {
+		active = "/?area=web"
 	}
 	if active == "" {
 		active = "/"
@@ -45,6 +50,9 @@ func nav(active string) []NavItem {
 }
 
 func sectionForActive(items []NavItem, active string) string {
+	if active == "/pedidos?canal=WEB" {
+		return "Ventas"
+	}
 	for _, item := range items {
 		if item.URL == active {
 			return item.Section

@@ -1,6 +1,6 @@
 {{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-bag-check"></i> {{ if eq .Mode "editar" }}Editar compra {{ .R.codigo_compra }}{{ else }}Nueva compra{{ end }}</h4>
+  <div><h4 class="mb-0">{{ if eq .Mode "editar" }}Editar compra {{ .R.codigo_compra }}{{ else }}Registrar una compra{{ end }}</h4><p>Indica el proveedor, añade los artículos y guarda. Después podrás confirmar lo que recibiste.</p></div>
   <a class="btn btn-outline-secondary" href="/compras"><i class="bi bi-arrow-left"></i> Volver</a>
 </div>
 
@@ -8,8 +8,9 @@
   <div class="card-body">
   {{ if .FormError }}<div class="alert alert-danger" role="alert">{{ .FormError }}</div>{{ end }}
   <form method="post" class="row g-3">
+    <div class="col-12"><h2 class="erp-form-section">Datos de la compra</h2></div>
     <div class="col-md-3">
-      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <label class="form-label fw-semibold">Código automático</label>
       <input type="text" name="codigo_compra" value="{{ if eq .Mode "editar" }}{{ .R.codigo_compra }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
       {{ if eq .Mode "editar" }}<input type="hidden" name="codigo_compra" value="{{ .R.codigo_compra }}">{{ end }}
     </div>

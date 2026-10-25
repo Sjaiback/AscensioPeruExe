@@ -1,0 +1,49 @@
+package main
+
+import (
+	_ "embed"
+	"html/template"
+	"net/http"
+	"strings"
+)
+
+// Trusted, embedded presentation assets: no runtime configuration or credentials.
+//
+//go:embed static/erp.css
+var erpStyles string
+
+//go:embed static/erp.js
+var erpScript string
+
+func erpCSS() template.CSS { return template.CSS(erpStyles) }
+func erpJS() template.JS   { return template.JS(erpScript) }
+
+type erpPage struct{ Title, Hint, URL string }
+
+func erpPageForRequest(r *http.Request) erpPage {
+	if r.URL.Path == "/" {
+		if r.URL.Query().Get("area") == "web" {
+			return erpPage{"Tienda web", "Publica prendas y atiende los pedidos de internet.", "/?area=web"}
+		}
+		return erpPage{"Inicio", "Tu taller, en orden.", "/"}
+	}
+	pages := map[string]erpPage{
+		"pedidos":         {"Pedidos", "Registra una venta, revisa su avance y organiza la entrega.", "/pedidos"},
+		"clientes":        {"Clientes", "Personas y empresas que compran tus prendas.", "/clientes"},
+		"productos":       {"Prendas y fichas", "Define cada prenda: categoría, composición, medidas y fotografía.", "/productos"},
+		"inventario":      {"Hilos y materiales", "Consulta lo que tienes en almacén. Las compras ingresan al registrar su recepción.", "/inventario"},
+		"stock-productos": {"Prendas para vender", "Unidades terminadas disponibles o reservadas para tus clientes.", "/stock-productos"},
+		"lotes":           {"Lotes de prendas", "Agrupa las prendas terminadas y consulta su origen y ubicación.", "/lotes"},
+		"compras":         {"Compras", "Registra lo que compras y confirma los materiales que recibes.", "/compras"},
+		"proveedores":     {"Proveedores", "Contactos y datos de quienes abastecen el taller.", "/proveedores"},
+		"pagos":           {"Pagos", "Registra comprobantes y vincúlalos a pedidos o compras.", "/pagos"},
+		"trabajadores":    {"Equipo", "Personas del taller, sus cargos y permisos laborales.", "/trabajadores"},
+		"roles":           {"Cargos y funciones", "Organiza las responsabilidades de tu equipo.", "/roles"},
+		"incidentes":      {"Incidentes", "Registra lo ocurrido y las acciones para resolverlo.", "/incidentes"},
+	}
+	first := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")[0]
+	if page, ok := pages[first]; ok {
+		return page
+	}
+	return erpPage{"Taller", "", "/"}
+}

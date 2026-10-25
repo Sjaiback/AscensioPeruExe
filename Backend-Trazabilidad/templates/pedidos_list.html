@@ -38,7 +38,7 @@
         </td>
       </tr>
     {{ else }}
-      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron pedidos</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">{{ if eq .Canal "WEB" }}Todavía no hay pedidos web en esta búsqueda. Los pedidos de la tienda aparecerán al sincronizarse.{{ else }}No hay pedidos para mostrar. Registra uno nuevo o cambia la búsqueda.{{ end }}</td></tr>
     {{ end }}
     </tbody>
   </table>

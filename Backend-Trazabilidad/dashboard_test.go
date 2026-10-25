@@ -2,85 +2,72 @@ package main
 
 import (
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestDashboardAreaPages(t *testing.T) {
+func TestDashboardTaskPages(t *testing.T) {
 	templates, err := parseTemplates()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Nil DB intentionally proves the entry screen does not require SQL queries.
-	app := &App{tpl: templates}
-	cases := []struct{ url, title, file string }{{"/", "¿Qué necesitas gestionar?", "inicio"}}
-	for _, area := range dashboardAreas() {
-		cases = append(cases, struct{ url, title, file string }{area.URL(), area.Label, area.Key})
-	}
-	for _, tc := range cases {
-		t.Run(tc.file, func(t *testing.T) {
-			w := httptest.NewRecorder()
-			app.hDashboard(w, httptest.NewRequest("GET", tc.url, nil))
-			if w.Code != 200 {
-				t.Fatalf("%s: %d %s", tc.url, w.Code, w.Body.String())
-			}
-			body := w.Body.String()
-			if !strings.Contains(body, tc.title) {
-				t.Fatalf("missing title %s", tc.title)
-			}
-			if strings.Contains(body, "Últimos pedidos") || strings.Contains(body, "Incidentes recientes") {
-				t.Fatal("mixed operational tables returned to entry screen")
-			}
-			if tc.file == "inicio" && strings.Count(body, `class="workspace-tile workspace-tile-`) != len(dashboardAreas()) {
-				t.Fatal("missing area buttons")
-			}
-			if tc.file != "inicio" && strings.Contains(body, `class="workspace-grid"`) {
-				t.Fatal("area screen still shows all modules")
-			}
-			if tc.file == "web" && (strings.Contains(body, "Tienda web conectada") || !strings.Contains(body, "No se pudo consultar")) {
-				t.Fatal("unavailable integration must not appear connected")
-			}
-			// Opt-in rendered fixtures for desktop/mobile browser review, never business data.
-			if dir := os.Getenv("ERP_UI_PREVIEW_DIR"); dir != "" {
-				if err := os.MkdirAll(dir, 0755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(dir, tc.file+".html"), w.Body.Bytes(), 0644); err != nil {
-					t.Fatal(err)
-				}
-			}
-		})
-	}
-	for _, url := range []string{"/?area=inexistente", "/no-existe"} {
+	app := &App{tpl: templates} // Navigation must work without querying a database.
+	for _, tc := range []struct{ url, title string }{{"/", "El taller, en orden."}, {"/?area=web", "Tienda web"}} {
 		w := httptest.NewRecorder()
-		app.hDashboard(w, httptest.NewRequest("GET", url, nil))
+		app.hDashboard(w, httptest.NewRequest("GET", tc.url, nil))
+		body := w.Body.String()
+		if w.Code != 200 || !strings.Contains(body, tc.title) {
+			t.Fatalf("%s: %d %s", tc.url, w.Code, body)
+		}
+		if strings.Contains(body, "Abrir área") || strings.Contains(body, "sidebar-group") {
+			t.Fatal("intermediate or nested navigation returned")
+		}
+		if !strings.Contains(body, `aria-label="Navegación principal"`) || !strings.Contains(body, "erp-search-dialog") {
+			t.Fatal("missing accessible navigation")
+		}
+		if tc.url == "/" {
+			for _, target := range []string{"/pedidos/nuevo", "/compras/nuevo", "/productos/nuevo", "/pagos/nuevo", "/inventario"} {
+				if !strings.Contains(body, `href="`+target+`"`) {
+					t.Fatalf("missing direct task %s", target)
+				}
+			}
+		} else if !strings.Contains(body, "No se pudo consultar") {
+			t.Fatal("missing truthful unavailable integration state")
+		}
+	}
+	for _, area := range dashboardAreas() {
+		if area.Key == "web" {
+			continue
+		}
+		w := httptest.NewRecorder()
+		app.hDashboard(w, httptest.NewRequest("GET", area.URL(), nil))
+		if w.Code != 302 || w.Header().Get("Location") != area.Links[0].URL {
+			t.Fatalf("legacy area %s must lead directly to its module", area.Key)
+		}
+	}
+	for _, target := range []string{"/?area=inexistente", "/no-existe"} {
+		w := httptest.NewRecorder()
+		app.hDashboard(w, httptest.NewRequest("GET", target, nil))
 		if w.Code != 404 {
-			t.Fatalf("%s: expected 404, got %d", url, w.Code)
+			t.Fatalf("%s: expected 404, got %d", target, w.Code)
 		}
 	}
 }
 
-func TestDashboardNavigationOwnership(t *testing.T) {
+func TestDashboardFlatNavigation(t *testing.T) {
 	seen := map[string]bool{}
-	for _, area := range dashboardAreas() {
-		if seen[area.Key] || len(area.Links) == 0 {
-			t.Fatalf("invalid area %s", area.Key)
+	for _, item := range nav("/inventario") {
+		if seen[item.URL] {
+			t.Fatalf("duplicate navigation URL %s", item.URL)
 		}
-		seen[area.Key] = true
-		items := nav(area.URL())
-		found := false
-		for _, item := range items {
-			if item.SectionOpen && item.Section != area.Label {
-				t.Fatalf("wrong open section for %s", area.Key)
-			}
-			if item.URL == area.URL() {
-				found = item.SectionOpen
-			}
+		seen[item.URL] = true
+		if strings.Contains(item.URL, "?area=") && item.URL != "/?area=web" {
+			t.Fatalf("unnecessary intermediate page %s", item.URL)
 		}
-		if !found {
-			t.Fatalf("missing active area %s", area.Key)
+	}
+	for _, target := range []string{"/", "/pedidos", "/clientes", "/productos", "/inventario", "/stock-productos", "/lotes", "/compras", "/proveedores", "/pagos", "/trabajadores", "/roles", "/incidentes", "/?area=web"} {
+		if !seen[target] {
+			t.Fatalf("missing module %s", target)
 		}
 	}
 	for path, want := range map[string]string{"/inventario": "materia-prima", "/inventario/lotes/LOT/salida": "materia-prima", "/lotes": "prendas", "/stock-productos": "prendas", "/productos/PRD/publicar": "productos", "/trabajadores/TR": "administracion"} {
@@ -90,10 +77,7 @@ func TestDashboardNavigationOwnership(t *testing.T) {
 		}
 	}
 	if _, ok := dashboardAreaForPath("/inventario-falso"); ok {
-		t.Fatal("accepted invalid route prefix")
-	}
-	if sectionForActive(nav("/pedidos?canal=WEB"), "/pedidos?canal=WEB") != "Tienda web" {
-		t.Fatal("web orders belong in the web area")
+		t.Fatal("accepted invalid prefix")
 	}
 }
 
@@ -117,5 +101,35 @@ func TestPedidosWebFilterTemplate(t *testing.T) {
 	app.hPedidosList(w, httptest.NewRequest("GET", "/pedidos?canal=incorrecto", nil))
 	if w.Code != 400 {
 		t.Fatalf("invalid channel status %d", w.Code)
+	}
+}
+
+func TestERPPageNames(t *testing.T) {
+	for route, want := range map[string]string{"/inventario/HILO": "Hilos y materiales", "/stock-productos": "Prendas para vender", "/productos/nuevo": "Prendas y fichas", "/trabajadores": "Equipo"} {
+		if got := erpPageForRequest(httptest.NewRequest("GET", route, nil)).Title; got != want {
+			t.Fatalf("%s: %s", route, got)
+		}
+	}
+}
+
+func TestMaterialDetailKeepsKilogramInputLimits(t *testing.T) {
+	templates, err := parseTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := &App{tpl: templates}
+	w := httptest.NewRecorder()
+	app.render(w, httptest.NewRequest("GET", "/inventario/HILO", nil), "inventario_detail", map[string]any{
+		"Active": "/inventario", "Nav": nav("/inventario"),
+		"H":     map[string]any{"nombre": "Hilo de prueba", "stock_gramos": 500, "disponible_gramos": 500},
+		"Lotes": []map[string]any{{"codigo_lote": "LOT", "estado": "DISPONIBLE", "stock_actual": "0.500", "stock_gramos": 500, "codigo_ubicacion": "ALM"}},
+	})
+	if w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	for _, expected := range []string{`max="0.500"`, `name="cantidad_kg"`, "Cantidad que sale (kg)", "1 kg = 1,000 g", "Datos técnicos y procedencia"} {
+		if !strings.Contains(w.Body.String(), expected) {
+			t.Fatalf("missing %s", expected)
+		}
 	}
 }

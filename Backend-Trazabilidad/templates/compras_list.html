@@ -1,6 +1,6 @@
 {{ define "content" }}
 <div class="d-flex justify-content-between align-items-center page-header">
-  <h4 class="mb-0"><i class="bi bi-bag-check"></i> Compras</h4>
+  <div><h4 class="mb-0">Compras</h4><p>Revisa tus compras. Abre una para confirmar la recepción de sus hilos.</p></div>
   <a class="btn btn-primary" href="/compras/nuevo"><i class="bi bi-plus-lg"></i> Nueva compra</a>
 </div>
 
@@ -37,7 +37,7 @@
         </td>
       </tr>
     {{ else }}
-      <tr><td colspan="8" class="text-center text-muted py-4">No se encontraron compras</td></tr>
+      <tr><td colspan="8" class="text-center text-muted py-4">No hay compras para mostrar. Registra tu primera compra o cambia la búsqueda.</td></tr>
     {{ end }}
     </tbody>
   </table>

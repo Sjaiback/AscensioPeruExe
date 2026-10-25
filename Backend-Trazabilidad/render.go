@@ -22,6 +22,8 @@ type TemplateMap struct {
 // parseTemplates carga todas las plantillas html de templates/.
 func parseTemplates() (*TemplateMap, error) {
 	fmap := template.FuncMap{
+		"erpCSS":   erpCSS,
+		"erpJS":    erpJS,
 		"strval":   strVal,
 		"lower":    strings.ToLower,
 		"upper":    strings.ToUpper,
@@ -63,6 +65,7 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, name string, data m
 	if data == nil {
 		data = map[string]any{}
 	}
+	data["Page"] = erpPageForRequest(r)
 	area, hasArea := dashboardAreaForPath(r.URL.Path)
 	if r.URL.Path == "/" {
 		area, hasArea = dashboardAreaByKey(r.URL.Query().Get("area"))

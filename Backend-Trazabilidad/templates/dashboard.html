@@ -1,50 +1,25 @@
 {{ define "content" }}
 {{ if .Area }}
-  {{ with .Area }}
-  <header class="workspace-header">
-    <div class="workspace-eyebrow">{{ .Group }}</div>
-    <h1><i class="bi {{ .Icon }}" aria-hidden="true"></i> {{ .Label }}</h1>
-    <p>{{ .Description }}</p>
-  </header>
-  <section class="workspace-actions" aria-label="Opciones de {{ .Label }}">
-    {{ range .Links }}
-    <a class="workspace-action" href="{{ .URL }}">
-      <i class="bi {{ .Icon }} workspace-action-icon" aria-hidden="true"></i>
-      <div><h2>{{ .Label }}</h2><p>{{ .Description }}</p></div>
-      <i class="bi bi-arrow-right workspace-arrow" aria-hidden="true"></i>
-    </a>
-    {{ end }}
-  </section>
-  {{ if .Note }}<aside class="workspace-note"><i class="bi bi-info-circle" aria-hidden="true"></i><p>{{ .Note }}</p></aside>{{ end }}
-  {{ end }}
-  {{ if eq .Area.Key "web" }}
-  <section class="workspace-sync" aria-labelledby="sync-title">
-    <h2 id="sync-title"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sincronización con la tienda</h2>
-    {{ with .WebResumen }}
-      <dl><div><dt>Productos activos sincronizados</dt><dd>{{ .productos }}</dd></div><div><dt>Pedidos web sincronizados</dt><dd>{{ .pedidos }}</dd></div><div><dt>Última sincronización</dt><dd class="workspace-sync-date">{{ if .ultimo_exito }}{{ dateTf .ultimo_exito }}{{ else }}Sin confirmar{{ end }}</dd></div></dl>
-      {{ if not .ultimo_exito }}<p class="text-secondary mb-0">Todavía no hay una sincronización confirmada. Comprueba que la API comercial y el puente estén en ejecución.</p>{{ end }}
-    {{ else }}<p class="mb-0">No se pudo consultar la sincronización. Comprueba la conexión del ERP y la API comercial; puedes seguir usando los accesos de esta área.</p>{{ end }}
-  </section>
-  {{ end }}
+<header class="erp-heading"><div><span class="erp-kicker">Ventas por internet</span><h1>Tienda web</h1><p>Publica tus prendas y atiende las compras que llegan desde la tienda.</p></div><a class="btn btn-primary" href="/pedidos?canal=WEB"><i class="bi bi-bag" aria-hidden="true"></i> Ver pedidos web</a></header>
+<div class="erp-work-grid">
+<a class="erp-task" href="/productos"><span class="erp-task-icon"><i class="bi bi-shop-window" aria-hidden="true"></i></span><h2>Publicar una prenda</h2><p>Abre su ficha, revisa la foto y el precio y elige «Publicar en tienda».</p><span class="erp-task-link">Ir al catálogo <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+<a class="erp-task" href="/stock-productos"><span class="erp-task-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span><h2>Revisar disponibilidad</h2><p>Consulta cuántas prendas están disponibles para vender y cuántas están reservadas.</p><span class="erp-task-link">Ver prendas disponibles <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+</div>
+<section class="card mt-4"><div class="card-header">Conexión con la tienda</div><div class="card-body">{{ with .WebResumen }}<div class="erp-stat-strip"><div><span>Prendas activas sincronizadas</span><strong>{{ .productos }}</strong></div><div><span>Pedidos recibidos</span><strong>{{ .pedidos }}</strong></div><div><span>Última sincronización</span><strong class="erp-stat-date">{{ if .ultimo_exito }}{{ dateTf .ultimo_exito }}{{ else }}Sin confirmar{{ end }}</strong></div></div>{{ if not .ultimo_exito }}<p class="mt-3 mb-0 text-secondary">Aún no hay una sincronización confirmada. Comprueba que la API comercial esté en ejecución.</p>{{ end }}{{ else }}<p class="mb-0">No se pudo consultar la conexión con la tienda. Los accesos de esta pantalla siguen disponibles.</p>{{ end }}</div></section>
 {{ else }}
-  <header class="workspace-header workspace-header-home">
-    <div class="workspace-eyebrow">Ascencio Perú · ERP / CRM</div>
-    <h1>¿Qué necesitas gestionar?</h1>
-    <p>Elige un área para ver sus herramientas. Cada inventario tiene su propio espacio.</p>
-  </header>
-  {{ $lastGroup := "" }}
-  {{ range .Areas }}
-    {{ if ne .Group $lastGroup }}{{ if ne $lastGroup "" }}</div></section>{{ end }}
-    <section class="workspace-group" aria-label="{{ .Group }}"><h2 class="workspace-group-title">{{ .Group }}</h2><div class="workspace-grid">
-    {{ end }}
-    <a href="{{ .URL }}" class="workspace-tile workspace-tile-{{ .Key }}">
-      <span class="workspace-tile-icon"><i class="bi {{ .Icon }}" aria-hidden="true"></i></span>
-      <div class="workspace-tile-body"><h3>{{ .Label }}</h3><span>{{ .Description }}</span></div>
-      <i class="bi bi-arrow-up-right workspace-arrow" aria-hidden="true"></i>
-    </a>
-    {{ $lastGroup = .Group }}
-  {{ end }}
-  </div></section>
-  <p class="workspace-home-hint"><i class="bi bi-compass" aria-hidden="true"></i> Puedes cambiar de área desde el menú o volver a este inicio en cualquier momento.</p>
+<header class="erp-heading erp-home-heading"><div><span class="erp-kicker">Tu espacio de trabajo</span><h1>El taller, en orden.</h1><p>Empieza una tarea o entra directamente a la sección que necesitas.</p></div><span class="erp-home-symbol" aria-hidden="true"><i class="bi bi-flower1"></i></span></header>
+<section aria-labelledby="quick-title"><h2 class="erp-section-title" id="quick-title">¿Qué vas a registrar?</h2><div class="erp-quick-grid">
+<a href="/pedidos/nuevo"><i class="bi bi-bag-plus" aria-hidden="true"></i><span>Nuevo pedido</span><i class="bi bi-plus" aria-hidden="true"></i></a>
+<a href="/productos/nuevo"><i class="bi bi-plus-square" aria-hidden="true"></i><span>Nueva prenda</span><i class="bi bi-plus" aria-hidden="true"></i></a>
+<a href="/compras/nuevo"><i class="bi bi-basket" aria-hidden="true"></i><span>Registrar compra</span><i class="bi bi-plus" aria-hidden="true"></i></a>
+<a href="/pagos/nuevo"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Registrar pago</span><i class="bi bi-plus" aria-hidden="true"></i></a>
+</div></section>
+<section aria-labelledby="work-title" class="mt-4"><div class="erp-section-heading"><h2 class="erp-section-title" id="work-title">Continúa tu trabajo</h2><span>Accesos directos, sin pasos extra</span></div><div class="erp-work-grid">
+<a class="erp-task" href="/pedidos"><span class="erp-task-icon"><i class="bi bi-bag" aria-hidden="true"></i></span><h2>Atender pedidos</h2><p>Consulta ventas, revisa su avance y organiza las entregas a tus clientes.</p><span class="erp-task-link">Ver pedidos <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+<a class="erp-task" href="/inventario"><span class="erp-task-icon erp-task-icon-green"><i class="bi bi-boxes" aria-hidden="true"></i></span><h2>Revisar hilos y materiales</h2><p>Consulta las existencias reales, las medidas y los lotes de cada hilo.</p><span class="erp-task-link">Abrir almacén de hilos <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+<a class="erp-task" href="/productos"><span class="erp-task-icon"><i class="bi bi-grid" aria-hidden="true"></i></span><h2>Preparar una prenda</h2><p>Completa la ficha, define su composición y publica el producto cuando esté listo.</p><span class="erp-task-link">Ver prendas y fichas <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+<a class="erp-task" href="/compras"><span class="erp-task-icon erp-task-icon-green"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i></span><h2>Recibir materiales</h2><p>Abre una compra y confirma qué hilos llegaron al taller para ingresarlos al almacén.</p><span class="erp-task-link">Ver compras <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
+</div></section>
+<section class="erp-workflow" aria-labelledby="workflow-title"><div><span class="erp-kicker">Si estás empezando</span><h2 id="workflow-title">De los materiales a la venta</h2><p>Cada paso tiene su lugar dentro del taller.</p></div><ol><li><a href="/compras/nuevo">Registrar compra</a><span>Lo que encargas</span></li><li><a href="/compras">Recibir materiales</a><span>Lo que llega al almacén</span></li><li><a href="/productos">Definir la prenda</a><span>Su ficha y composición</span></li><li><a href="/pedidos">Gestionar la venta</a><span>El pedido y la entrega</span></li></ol></section>
 {{ end }}
 {{ end }}

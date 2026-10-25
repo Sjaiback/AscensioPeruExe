@@ -16,6 +16,10 @@ func (a *App) hDashboard(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+		if key != "web" {
+			http.Redirect(w, r, area.Links[0].URL, http.StatusFound)
+			return
+		}
 		data["Area"] = area
 		data["Active"] = area.URL()
 		data["Nav"] = nav(area.URL())
