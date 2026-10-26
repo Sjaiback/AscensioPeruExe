@@ -63,13 +63,12 @@ export function DeliveryAddresses({authenticated,csrf,onChange,disabled=false}:{
    {editing===null?<button type="button" className="purchase-address-add" disabled={busy||disabled} onClick={()=>edit()}><Plus size={16}/>Añadir otra dirección</button>:<div className="purchase-address-editor" ref={editorRef}>
     <h3>{editing?'Editar dirección':addresses.length?'Nueva dirección':'Dirección de entrega'}</h3>
     <div className="purchase-address-search">
-     <label>Buscar dirección automáticamente<input value={addressQuery} onChange={e=>setAddressQuery(e.target.value)} placeholder="Ej. Av. Arequipa 123, Lima" maxLength={180} disabled={busy||disabled} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void searchAddress();}}}/></label>
-     <button type="button" onClick={()=>void searchAddress()} disabled={busy||disabled||searching}>{searching?'Buscando…':'Buscar dirección'}</button>
-     <small>Buscador gratuito basado en OpenStreetMap. Revisa los datos antes de guardar.</small>
+     <label>Dirección<input value={addressQuery} onChange={e=>setAddressQuery(e.target.value)} placeholder="Ej. Av. Arequipa 123, Lima" maxLength={180} disabled={busy||disabled} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void searchAddress();}}}/></label>
+     <button type="button" onClick={()=>void searchAddress()} disabled={busy||disabled||searching}>{searching?'Buscando…':'Buscar'}</button>
      {addressResults.length>0&&<div className="purchase-address-results" role="listbox" aria-label="Resultados de dirección">{addressResults.map((result,index)=>{const p=result.properties??{};return <button type="button" key={`${p.street}-${p.housenumber}-${index}`} onClick={()=>chooseAddress(result)}><strong>{[p.street,p.housenumber].filter(Boolean).join(' ')||p.name}</strong><span>{[p.district,p.county,p.state].filter(Boolean).join(', ')}</span></button>})}</div>}
     </div>
     <div className="purchase-fields">
-     {authenticated&&<label className="purchase-full">Nombre de la dirección<input value={draft.label} onChange={e=>update('label',e.target.value)} placeholder="Casa, trabajo…" maxLength={60} disabled={busy||disabled}/></label>}
+     {authenticated&&<label className="purchase-full">Tipo de recojo<select value={draft.label} onChange={e=>update('label',e.target.value)} disabled={busy||disabled}><option value="">Selecciona una opción</option><option value="Casa">Casa</option><option value="Oficina">Oficina</option><option value="Tienda">Tienda</option><option value="Hotel">Hotel</option><option value="Otro">Otro</option>{draft.label&&!['Casa','Oficina','Tienda','Hotel','Otro'].includes(draft.label)&&<option value={draft.label}>{draft.label}</option>}</select></label>}
      <label className="purchase-full">Calle o avenida<input autoComplete="address-line1" value={draft.street} onChange={e=>update('street',e.target.value)} required maxLength={180} disabled={busy||disabled}/></label>
      <label>Número<input value={draft.number} onChange={e=>update('number',e.target.value)} placeholder="Ej. 123 o S/N" required maxLength={30} disabled={busy||disabled}/></label>
      <label>Departamento / interior<input autoComplete="address-line2" value={draft.apartment} onChange={e=>update('apartment',e.target.value)} maxLength={60} disabled={busy||disabled}/></label>
