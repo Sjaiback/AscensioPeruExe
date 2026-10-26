@@ -23,12 +23,6 @@ export function CatalogExperience({products}:{products:Product[]}){
     return [...filtered].sort((a,b)=>sort==='price-asc'?a.price-b.price:sort==='price-desc'?b.price-a.price:sort==='name'?a.name.localeCompare(b.name,'es'):0);
   },[category,query,sort,products]);
   return <>
-    <header className="catalog-intro">
-      <p className="catalog-intro-eyebrow">ASCENCIO PERÚ <span>/</span> COLECCIÓN</p>
-      <h1>Nuestra <em>Colección</em></h1>
-      <p className="catalog-intro-lead">Piezas que celebran la tradición textil peruana a través de una elegancia contemporánea.</p>
-      <span className="catalog-intro-rule" aria-hidden="true" />
-    </header>
     <section className="catalog-toolbar" aria-label={t('filters')}>
       <div className="catalog-categories">{categories.map(item=><button type="button" className={category===item?'is-active':''} onClick={()=>setCategory(item)} key={item}>{item==='all'?t('all'):item}</button>)}</div>
       <label className="catalog-search"><Search size={17} strokeWidth={1.3}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('search')}/></label>
