@@ -61,6 +61,12 @@ function Start-TaskProcess($taskName,$taskFile,$taskDir,$taskArgs=@()){
 }
 try{
  # Commerce stays on its own database. Its existing SQL integration is explicitly transitional.
+ if($Restart){
+  foreach($taskListener in (Get-TaskListener 8080)){
+   Assert-TaskOwned 8080
+   Stop-Process -Id $taskListener.OwningProcess
+  }
+ }
  if(-not(Get-TaskListener 8080).Count){
   $taskCommerce=Join-Path $taskRuntime 'commerce.exe'
   Push-Location (Join-Path $taskRoot 'Backend-Ascencio')

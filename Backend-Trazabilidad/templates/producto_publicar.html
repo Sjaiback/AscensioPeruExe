@@ -29,7 +29,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label">Precio (S/) *</label>
-            <input type="number" name="price" step="0.01" min="0.01" class="form-control" required>
+            <input id="publish-price" type="number" name="price" step="0.01" min="0.01" class="form-control" required>
           </div>
           <div class="col-md-4">
             <label class="form-label">Stock</label>
@@ -76,6 +76,19 @@
             <label class="form-check-label" for="pub-export">Habilitado para exportación</label>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">Rentabilidad estimada</div>
+      <div class="card-body small">
+        {{ if .CostoMaterialesCompleto }}
+        <div class="row g-2 align-items-end">
+          <div class="col-6"><label class="form-label">Tipo de cambio PEN/USD</label><input id="publish-fx" type="number" class="form-control form-control-sm" min="0.01" step="0.001" placeholder="Indica el tipo de cambio"></div>
+          <div class="col-6"><div id="publish-margin" class="text-muted">Escribe el precio y el tipo de cambio para calcular.</div></div>
+        </div>
+        <div class="form-text mt-2">Costo de materiales: USD {{ money .CostoMateriales }} por prenda. No incluye mano de obra, empaque, envío ni impuestos.</div>
+        {{ else }}<span class="text-muted">Registra primero el precio de compra de cada hilo para calcular el costo.</span>{{ end }}
       </div>
     </div>
 
@@ -145,4 +158,7 @@
     </div>
   </div>
 </form>
+{{ if .CostoMaterialesCompleto }}<script>
+(() => { const price=document.getElementById('publish-price'), fx=document.getElementById('publish-fx'), out=document.getElementById('publish-margin'), cost={{ .CostoMateriales }}; function update(){ const sale=Number(price.value), rate=Number(fx.value); if(!(sale>0&&rate>0)){out.textContent='Escribe el precio y el tipo de cambio para calcular.';return;} const material=cost*rate, margin=sale-material; out.innerHTML='<strong>Costo materiales: S/ '+material.toFixed(2)+'</strong><br><span class="'+(margin>=0?'text-success':'text-danger')+'">Margen bruto: S/ '+margin.toFixed(2)+'</span>'; } price.addEventListener('input',update); fx.addEventListener('input',update); })();
+</script>{{ end }}
 {{ end }}

@@ -52,7 +52,7 @@
   root.YarnComposition = {calculate, fromGrams, mount};
 
   function mount(element, catalog, initial) {
-    const form = element.closest('form'), cards = element.querySelector('[data-cards]'), add = element.querySelector('[data-add]'), total = element.querySelector('[data-total]'), result = element.querySelector('[data-result]'), hidden = element.querySelector('[data-recipe]'), message = element.querySelector('[data-message]');
+    const form = element.closest('form'), cards = element.querySelector('[data-cards]'), add = element.querySelector('[data-add]'), total = element.querySelector('[data-total]'), result = element.querySelector('[data-result]'), hidden = element.querySelector('[data-recipe]'), message = element.querySelector('[data-message]'), cost = element.querySelector('[data-cost]');
     const format = n => n.toLocaleString('es-PE', {maximumFractionDigits: 3});
     const read = () => [...cards.children].map(card => ({code: card.querySelector('[data-yarn]').value, grams: Number(card.querySelector('[data-grams]').value)}));
     let fieldIndex = 0;
@@ -63,6 +63,14 @@
       const sum = rows.reduce((n,row) => n + (Number.isFinite(row.grams) && row.grams > 0 ? Math.round(row.grams * 1000) : 0), 0) / 1000;
       total.textContent = format(sum) + ' g';
       total.className = 'badge text-bg-secondary';
+      if (cost) {
+        const selected = rows.filter(row => row.code && row.grams > 0);
+        const missingPrice = selected.some(row => !(catalog.find(y => y.code === row.code)?.pricePerKg > 0));
+        const totalCost = selected.reduce((amount, row) => amount + row.grams * ((catalog.find(y => y.code === row.code)?.pricePerKg || 0) / 1000), 0);
+        if (!selected.length) cost.textContent = 'Costo de hilos: completa la receta.';
+        else if (missingPrice) cost.textContent = 'Costo de hilos: pendiente. Registra el precio de compra por kg para cada hilo.';
+        else cost.textContent = 'Costo estimado de hilos por prenda: USD ' + totalCost.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 4}) + ' (precio por gramo × gramaje).';
+      }
       try {
         const shares = fromGrams(rows), final = calculate(shares, catalog);
         shares.forEach((row,i) => cards.children[i].querySelector('[data-share]').textContent = format(row.percent) + ' %');
@@ -107,7 +115,7 @@
       const shareLabel = document.createElement('span'); shareLabel.textContent = 'Porcentaje calculado';
       const share = document.createElement('output'); share.dataset.share = ''; share.setAttribute('aria-label','Porcentaje calculado del hilo'); share.textContent = '—'; shareLine.append(shareLabel,share);
       card.append(top,select,detail,label,group,shareLine); cards.append(card);
-      function showDetail() { const yarn = catalog.find(y => y.code === select.value); detail.textContent = yarn ? yarn.fibers.map(f => format(f.percent) + ' % ' + f.name).join(' · ') : 'La composición del hilo se toma del catálogo.'; grams.disabled = !yarn; }
+      function showDetail() { const yarn = catalog.find(y => y.code === select.value); detail.textContent = yarn ? yarn.fibers.map(f => format(f.percent) + ' % ' + f.name).join(' · ') + (yarn.pricePerKg > 0 ? ' · USD ' + format(yarn.pricePerKg) + '/kg' : ' · precio pendiente') : 'La composición y el precio del hilo se toman del catálogo.'; grams.disabled = !yarn; }
       select.addEventListener('change', () => { showDetail(); update(); });
       grams.addEventListener('input', update);
       remove.addEventListener('click', () => { card.remove(); update(); });

@@ -7,6 +7,11 @@ import {backendBrowserURL} from '@/lib/backend';
 export type DeliveryAddress={id:number;label:string;street:string;number:string;apartment:string;district:string;city:string;region:string;reference:string;isDefault:boolean};
 export const emptyAddress:DeliveryAddress={id:0,label:'',street:'',number:'',apartment:'',district:'',city:'',region:'',reference:'',isDefault:false};
 
+async function readResponse(response:Response){
+ const text=await response.text();
+ try{return text?JSON.parse(text):{};}catch{return {error:response.ok?'Respuesta inválida del servidor.':'No pudimos conectar con el servicio de direcciones.'};}
+}
+
 export function DeliveryAddresses({authenticated,csrf,onChange,disabled=false}:{authenticated:boolean;csrf:string;onChange:(address:DeliveryAddress|null)=>void;disabled?:boolean}){
  const [addresses,setAddresses]=useState<DeliveryAddress[]>([]),[selected,setSelected]=useState(0);
  const [draft,setDraft]=useState<DeliveryAddress>({...emptyAddress}),[editing,setEditing]=useState<number|null>(0);
@@ -14,7 +19,7 @@ export function DeliveryAddresses({authenticated,csrf,onChange,disabled=false}:{
  const editorRef=useRef<HTMLDivElement>(null);
  const load=useCallback(async(signal?:AbortSignal)=>{
   setLoading(true);setError('');
-  try{const response=await fetch(backendBrowserURL('/addresses'),{credentials:'include',signal});const data=await response.json();if(!response.ok)throw Error(data.error||'No pudimos cargar tus direcciones.');
+  try{const response=await fetch(backendBrowserURL('/addresses'),{credentials:'include',signal});const data=await readResponse(response);if(!response.ok)throw Error(data.error||'No pudimos cargar tus direcciones.');
    const rows:DeliveryAddress[]=data.addresses;setAddresses(rows);const initial=rows.find(a=>a.isDefault)||rows[0];setSelected(initial?.id||0);setEditing(initial?null:0);onChange(initial||{...emptyAddress});
   }catch(cause){if(signal?.aborted)return;setError(cause instanceof Error?cause.message:'No pudimos cargar tus direcciones.');onChange(null);}finally{if(!signal?.aborted)setLoading(false);}
  },[onChange]);
@@ -25,7 +30,7 @@ export function DeliveryAddresses({authenticated,csrf,onChange,disabled=false}:{
  function update(key:keyof DeliveryAddress,value:string|boolean){const next={...draft,[key]:value};setDraft(next);onChange(next);}
  async function mutate(method:string,address:DeliveryAddress){
   const response=await fetch(backendBrowserURL('/addresses'),{method,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({...address,csrf})});
-  const data=await response.json();if(!response.ok)throw Error(data.error||'No pudimos actualizar tus direcciones.');return data.address as DeliveryAddress;
+  const data=await readResponse(response);if(!response.ok)throw Error(data.error||'No pudimos actualizar tus direcciones.');return data.address as DeliveryAddress;
  }
  async function save(){
   const controls=editorRef.current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea');

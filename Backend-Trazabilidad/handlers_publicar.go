@@ -67,22 +67,24 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 	}
 	stockComercial := 0.0
 	_ = db.QueryRow(`SELECT COALESCE(unidades_disponibles,0) FROM stock_productos WHERE codigo_producto=?`, id).Scan(&stockComercial)
+	costoMateriales, costoCompleto, _ := a.garmentMaterialCost(id)
 
 	data := map[string]any{
-		"Active":         "/productos",
-		"Nav":            nav("/productos"),
-		"P":              row,
-		"Codigo":         id,
-		"Nombre":         nombre,
-		"Slug":           slugify(nombre),
-		"Categoria":      categoria,
-		"Sku":            fmt.Sprint(row["sku_interno"]),
-		"Ficha":          ficha,
-		"Fibra":          fibra,
-		"Composicion":    composicionTxt,
-		"PrevSlug":       prevSlug,
-		"PrevEstado":     prevEstado,
-		"StockComercial": stockComercial,
+		"Active":          "/productos",
+		"Nav":             nav("/productos"),
+		"P":               row,
+		"Codigo":          id,
+		"Nombre":          nombre,
+		"Slug":            slugify(nombre),
+		"Categoria":       categoria,
+		"Sku":             fmt.Sprint(row["sku_interno"]),
+		"Ficha":           ficha,
+		"Fibra":           fibra,
+		"Composicion":     composicionTxt,
+		"PrevSlug":        prevSlug,
+		"PrevEstado":      prevEstado,
+		"StockComercial":  stockComercial,
+		"CostoMateriales": costoMateriales, "CostoMaterialesCompleto": costoCompleto,
 	}
 	a.render(w, r, "producto_publicar", data)
 }
