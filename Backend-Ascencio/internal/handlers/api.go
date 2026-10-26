@@ -100,7 +100,7 @@ func (a *App) apiHeaders(c *Ctx) {
 		c.W.Header().Set("Vary", "Origin")
 	}
 	c.W.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token")
-	c.W.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+	c.W.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 }
 
 func (a *App) handleAPIProducts(c *Ctx) {

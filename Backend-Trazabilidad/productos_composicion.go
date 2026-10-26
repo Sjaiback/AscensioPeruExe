@@ -83,11 +83,62 @@ func (a *App) yarnEditorData(data map[string]any, code string) error {
 	return nil
 }
 
-// Shares are percentages by weight; each yarn contributes its own fiber blend.
+// compositionFromGrams ignores client percentages and calculates each yarn's
+// share from integer milligrams. No schema migration or historical rewrite.
+func compositionFromGrams(input []garmentShare) ([]garmentShare, error) {
+	if len(input) == 0 || len(input) > 35 {
+		return nil, fmt.Errorf("Añade al menos un hilo e indica sus gramos por prenda")
+	}
+	shares := append([]garmentShare(nil), input...)
+	weights := make([]int64, len(shares))
+	var total int64
+	seen := map[string]bool{}
+	for i, share := range shares {
+		if share.Code == "" || seen[share.Code] {
+			return nil, fmt.Errorf("Selecciona hilos válidos, sin repetir")
+		}
+		seen[share.Code] = true
+		if math.IsNaN(share.Grams) || math.IsInf(share.Grams, 0) || share.Grams < .001 || share.Grams > 100000 || math.Abs(share.Grams*1000-math.Round(share.Grams*1000)) > .00001 {
+			return nil, fmt.Errorf("Cada hilo requiere gramos positivos, hasta 100000 g y con máximo tres decimales")
+		}
+		weights[i] = int64(math.Round(share.Grams * 1000))
+		total += weights[i]
+	}
+	assigned := int64(0)
+	indices := make([]int, len(shares))
+	for i := range shares {
+		units := weights[i] * 10000 / total
+		shares[i].Percent = float64(units) / 100
+		shares[i].Waste = 0
+		assigned += units
+		indices[i] = i
+	}
+	sort.SliceStable(indices, func(i, j int) bool { return (weights[indices[i]]*10000)%total > (weights[indices[j]]*10000)%total })
+	for i := int64(0); i < 10000-assigned; i++ {
+		shares[indices[i]].Percent += .01
+	}
+	return shares, nil
+}
+
+// Each yarn contributes its own fiber blend. With gram weights, use the exact
+// milligrams rather than the rounded display percentages for the fiber result.
 // Largest-remainder rounding makes the displayed 2-decimal result sum to 100%.
 func calculateGarmentFibers(shares []garmentShare, yarns map[string][]garmentFiber) ([]garmentFiber, error) {
 	if len(shares) == 0 || len(shares) > 35 {
 		return nil, fmt.Errorf("Selecciona los hilos y aplica una composición que sume 100%%")
+	}
+	gramBased := true
+	for _, share := range shares {
+		if !(share.Grams > 0) {
+			gramBased = false
+		}
+	}
+	if gramBased {
+		var err error
+		shares, err = compositionFromGrams(shares)
+		if err != nil {
+			return nil, err
+		}
 	}
 	total := 0
 	seen := map[string]bool{}
@@ -95,8 +146,11 @@ func calculateGarmentFibers(shares []garmentShare, yarns map[string][]garmentFib
 	labels := map[string]string{}
 	for _, share := range shares {
 		units := int(math.Round(share.Percent * 100))
-		if math.IsNaN(share.Percent) || math.IsInf(share.Percent, 0) || share.Percent <= 0 || share.Percent > 100 || math.Abs(share.Percent*100-float64(units)) > 0.00001 {
+		if !gramBased && (math.IsNaN(share.Percent) || math.IsInf(share.Percent, 0) || share.Percent <= 0 || share.Percent > 100 || math.Abs(share.Percent*100-float64(units)) > 0.00001) {
 			return nil, fmt.Errorf("Cada hilo requiere un porcentaje positivo con máximo dos decimales")
+		}
+		if gramBased {
+			units = int(math.Round(share.Grams * 1000))
 		}
 		if seen[share.Code] {
 			return nil, fmt.Errorf("El mismo hilo no puede aparecer dos veces")
@@ -125,19 +179,20 @@ func calculateGarmentFibers(shares []garmentShare, yarns map[string][]garmentFib
 		}
 		total += units
 	}
-	if total != 10000 {
+	if !gramBased && total != 10000 {
 		return nil, fmt.Errorf("Los hilos deben sumar exactamente 100%%; ahora suman %.2f%%", float64(total)/100)
 	}
+	divisor := int64(total)
 	keys := []string{}
 	rounded := map[string]int64{}
 	assigned := int64(0)
 	for key, w := range weights {
 		keys = append(keys, key)
-		rounded[key] = w / 10000
+		rounded[key] = w / divisor
 		assigned += rounded[key]
 	}
 	sort.Slice(keys, func(i, j int) bool {
-		a, b := weights[keys[i]]%10000, weights[keys[j]]%10000
+		a, b := weights[keys[i]]%divisor, weights[keys[j]]%divisor
 		if a == b {
 			return keys[i] < keys[j]
 		}
@@ -169,7 +224,11 @@ func saveGarmentComposition(tx *RebindTx, code, raw string) error {
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&shares); err != nil {
-		return fmt.Errorf("Aplica la composición antes de guardar el producto")
+		return fmt.Errorf("Selecciona los hilos e indica sus gramos por prenda")
+	}
+	shares, err := compositionFromGrams(shares)
+	if err != nil {
+		return err
 	}
 	yarns := map[string][]garmentFiber{}
 	for _, share := range shares {

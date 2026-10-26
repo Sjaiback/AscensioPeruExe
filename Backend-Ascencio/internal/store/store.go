@@ -91,6 +91,9 @@ func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
 // Migrate applies idempotent schema upgrades at startup.
 func (s *Store) Migrate(ctx context.Context) error {
 	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS customer_addresses(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,label TEXT NOT NULL,street TEXT NOT NULL,number TEXT NOT NULL,apartment TEXT NOT NULL DEFAULT '',district TEXT NOT NULL,city TEXT NOT NULL,region TEXT NOT NULL,reference TEXT NOT NULL DEFAULT '',is_default BOOLEAN NOT NULL DEFAULT false)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS customer_addresses_one_default ON customer_addresses(customer_id) WHERE is_default`,
+		`CREATE INDEX IF NOT EXISTS customer_addresses_owner ON customer_addresses(customer_id,id)`,
 		`DO $$ BEGIN IF to_regclass('order_items') IS NOT NULL THEN ALTER TABLE order_items ADD COLUMN IF NOT EXISTS selected_color TEXT NOT NULL DEFAULT '',ADD COLUMN IF NOT EXISTS selected_size TEXT NOT NULL DEFAULT ''; END IF; END $$`,
 		`DO $$ BEGIN IF to_regclass('orders') IS NOT NULL THEN ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_key TEXT; CREATE UNIQUE INDEX IF NOT EXISTS orders_checkout_key_unique ON orders(checkout_key) WHERE checkout_key IS NOT NULL; END IF; END $$`,
 		`CREATE TABLE IF NOT EXISTS customer_social_identities(provider TEXT NOT NULL CHECK(provider IN ('google','github','facebook')),subject TEXT NOT NULL,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(provider,subject),UNIQUE(customer_id,provider))`,
@@ -536,6 +539,16 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 	for _, it := range items {
 		subtotal = round2(subtotal + it.Subtotal)
 	}
+	shipping, err := checkoutShipping(subtotal, b.DeliveryMethod)
+	if err != nil {
+		return nil, err
+	}
+	amount := round2(subtotal + shipping)
+	if b.DeliveryMethod == "pickup" {
+		b.ShippingAgency = "Recojo en tienda"
+	} else if b.DeliveryMethod == "delivery" {
+		b.ShippingAgency = "Envío a domicilio"
+	}
 
 	lime := time.Now().In(LimaTZ)
 	orderCode := fmt.Sprintf("ASC-%s-%s", lime.Format("060102"), randomHex(3))
@@ -554,10 +567,10 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 	var orderID int64
 	err = tx.QueryRow(ctx, `INSERT INTO orders
   (order_code,product_slug,product_name,amount,subtotal,shipping_cost,buyer_name,buyer_email,buyer_phone,document_number,country,region,city,address,shipping_agency,payment_method,status,customer_notes,ip_address,user_agent)
-  VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'pendiente_pago',$16,$17,$18) RETURNING id`,
-		orderCode, first.Slug, summary, subtotal, subtotal, b.BuyerName, b.BuyerEmail, b.BuyerPhone,
+  VALUES ($1,$2,$3,$4,$5,$19,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'pendiente_pago',$16,$17,$18) RETURNING id`,
+		orderCode, first.Slug, summary, amount, subtotal, b.BuyerName, b.BuyerEmail, b.BuyerPhone,
 		b.DocumentNumber, country, b.Region, b.City, b.Address, b.ShippingAgency, b.PaymentMethod,
-		b.CustomerNotes, ip, userAgent).Scan(&orderID)
+		b.CustomerNotes, ip, userAgent, shipping).Scan(&orderID)
 	if err != nil {
 		return nil, errors.New("No pudimos registrar el pedido. Inténtalo nuevamente.")
 	}
@@ -617,7 +630,22 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 		return nil, errors.New("No pudimos registrar el pedido. Inténtalo nuevamente.")
 	}
 
-	return &Order{ID: orderID, OrderCode: orderCode, Amount: subtotal}, nil
+	return &Order{ID: orderID, OrderCode: orderCode, Amount: amount}, nil
+}
+
+// Shipping is computed from locked catalog prices, never from a client total.
+func checkoutShipping(subtotal float64, method string) (float64, error) {
+	switch method {
+	case "pickup":
+		return 0, nil
+	case "", "delivery":
+		if subtotal >= 350 {
+			return 0, nil
+		}
+		return 20, nil
+	default:
+		return 0, errors.New("Selecciona un tipo de entrega válido.")
+	}
 }
 
 func (s *Store) FindOrder(ctx context.Context, code, email string) (*Order, error) {
@@ -646,6 +674,7 @@ type Buyer struct {
 	City           string
 	Address        string
 	ShippingAgency string
+	DeliveryMethod string
 	PaymentMethod  string
 	CustomerNotes  string
 }

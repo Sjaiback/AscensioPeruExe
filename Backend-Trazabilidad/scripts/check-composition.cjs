@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {calculate} = require('../static/composition-editor.js');
+const {calculate,fromGrams} = require('../static/composition-editor.js');
 const catalog = [
   {code:'A',fibers:[{name:'Baby Alpaca',percent:30},{name:'Superfine Alpaca',percent:70}]},
   {code:'B',fibers:[{name:'Baby Alpaca',percent:20},{name:'Superfine Alpaca',percent:80}]}
@@ -25,3 +25,10 @@ assert.deepEqual(calculate([{code:'HIL-INCA-01-01',percent:50},{code:'HIL-MICHEL
   {name:'Baby Alpaca',percent:82.5},{name:'Merino Wool',percent:12.5},{name:'Polyamide',percent:5}
 ]);
 console.log('OK: ponderación, redondeo, validaciones y las 35 variantes del catálogo.');
+const grams=fromGrams([{code:'A',grams:150,percent:1},{code:'B',grams:50,percent:99}]);
+assert.deepEqual(grams,[{code:'A',grams:150,percent:75},{code:'B',grams:50,percent:25}]);
+assert.deepEqual(calculate(grams,catalog),[{name:'Superfine Alpaca',percent:72.5},{name:'Baby Alpaca',percent:27.5}]);
+assert.equal(fromGrams([{code:'A',grams:1},{code:'B',grams:1},{code:'C',grams:1}]).reduce((n,row)=>n+Math.round(row.percent*100),0),10000);
+for(const grams of [0,-1,NaN,Infinity,.000000001,1.0001,100001])assert.throws(()=>fromGrams([{code:'A',grams}]));
+assert.throws(()=>fromGrams([{code:'A',grams:1},{code:'A',grams:2}]));
+console.log('OK: porcentajes automáticos por gramaje, sin confiar en porcentajes manuales.');

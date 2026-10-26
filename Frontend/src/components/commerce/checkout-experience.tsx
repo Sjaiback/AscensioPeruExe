@@ -1,112 +1,111 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import {ArrowLeft, Check, LoaderCircle, MapPin, Search, ShieldCheck} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, CreditCard, Info, LoaderCircle, Minus, Plus, ShoppingBag, ShoppingCart, Smartphone, Store, Trash2, Truck, UserRound, UsersRound, Wallet} from 'lucide-react';
 import Link from 'next/link';
-import {FormEvent, useEffect, useMemo, useRef, useState} from 'react';
-import {useCart} from './cart-provider';
-import {DraggableMap} from './draggable-map';
+import {FormEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useLocale} from 'next-intl';
 import {useRouter} from '@/i18n/navigation';
 import {backendBrowserURL} from '@/lib/backend';
+import {RetailFooter} from '@/components/home/retail-footer';
+import {cartItemKey, useCart} from './cart-provider';
+import {DeliveryAddresses,emptyAddress,type DeliveryAddress} from './delivery-addresses';
+import './checkout.css';
 
-type Session = {csrf:string; customer?:{name:string;email:string;phone:string;documentNumber:string;documentType:string;city:string;address:string;profileComplete:boolean}};
-type Hit = {label:string; region:string; city:string; address:string; lat:string; lon:string; postcode?:string};
+type Session = {csrf:string;customer?:{name:string;email:string;phone:string;documentNumber:string;documentType:string;city:string;address:string}};
+type PaymentMethod = 'yape'|'transferencia';
+const steps = [{label:'Carrito de compras',Icon:ShoppingCart},{label:'Datos personales',Icon:UserRound},{label:'Tipo de entrega',Icon:Truck},{label:'Método de pago',Icon:CreditCard}];
 
 export function CheckoutExperience() {
-  const {items, subtotal, clear} = useCart();
-  const locale = useLocale();
-  const router = useRouter();
-  const [session,setSession] = useState<Session|null>(null);
-  const [verified,setVerified] = useState(false);
-  const [doc,setDoc] = useState('');
-  const [docType,setDocType] = useState('DNI');
-  const [docBusy,setDocBusy] = useState(false);
-  const [docMessage,setDocMessage] = useState('');
-  const [buyerName,setBuyerName] = useState('');
-  const [email,setEmail] = useState('');
-  const [phone,setPhone] = useState('');
-  const [query,setQuery] = useState('');
-  const [hits,setHits] = useState<Hit[]>([]);
-  const [addressBusy,setAddressBusy] = useState(false);
-  const [selected,setSelected] = useState<Hit|null>(null);
-  const [region,setRegion] = useState('');
-  const [city,setCity] = useState('');
-  const [address,setAddress] = useState('');
-  const [error,setError] = useState('');
-  const [placing,setPlacing] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const checkoutKey = useRef('');
+  const {items,subtotal,clear,remove,changeQuantity}=useCart();
+  const locale=useLocale();const router=useRouter();
+  const formRef=useRef<HTMLFormElement>(null), checkoutKey=useRef(''), inFlight=useRef(false);
+  const [session,setSession]=useState<Session|null>(null),[sessionFailed,setSessionFailed]=useState(false);
+  const [step,setStep]=useState(0),[reached,setReached]=useState(0),[placing,setPlacing]=useState(false),[error,setError]=useState('');
+  const [buyerName,setBuyerName]=useState(''),[email,setEmail]=useState(''),[phone,setPhone]=useState('');
+  const [doc,setDoc]=useState(''),[docType,setDocType]=useState('DNI');
+  const [recipient,setRecipient]=useState<'self'|'other'>('other');
+  const [delivery,setDelivery]=useState<'pickup'|'delivery'>('delivery');
+  const [deliveryAddress,setDeliveryAddress]=useState<DeliveryAddress|null>({...emptyAddress});
+  const [payment,setPayment]=useState<PaymentMethod>('yape'),[terms,setTerms]=useState(false);
+  const money=useMemo(()=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}),[]);
+  const homeShipping=subtotal>=350?0:20;
+  const shipping=delivery==='pickup'?0:homeShipping;
+  const handleAddressChange=useCallback((value:DeliveryAddress|null)=>{setDeliveryAddress(value);setError('');},[]);
 
   useEffect(()=>{
-    checkoutKey.current=crypto.randomUUID();
-    fetch(backendBrowserURL('/session'),{credentials:'include'}).then(r=>r.json()).then((data:Session)=>{
-      setSession(data);
-      if(data.customer){const c=data.customer;setBuyerName(c.name);setEmail(c.email);setPhone(c.phone);setDoc(c.documentNumber);setDocType(c.documentType||'DNI');setCity(c.city);setAddress(c.address);if(c.profileComplete)setVerified(true);}
-    }).catch(()=>setSession({csrf:''}));
+    let active=true;checkoutKey.current=crypto.randomUUID();
+    fetch(backendBrowserURL('/session'),{credentials:'include'}).then(async r=>{if(!r.ok)throw Error('session');return r.json() as Promise<Session>;}).then(data=>{
+      if(!active)return;if(!data.csrf)throw Error('session');setSession(data);
+      if(data.customer){setRecipient('self');setEmail(data.customer.email);}
+    }).catch(()=>{if(active)setSessionFailed(true);});
+    return()=>{active=false;};
   },[]);
-  const money = useMemo(()=>new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}),[]);
 
-  async function lookupDoc() {
-    if(!session || docType!=='DNI' || !/^\d{8}$/.test(doc)) {setDocMessage('La consulta automática solo admite DNI de 8 dígitos. Para otro documento usa la entrada manual.');return;}
-    setDocBusy(true); setDocMessage('');
-    try {
-      const r=await fetch(`/backend-integrations/api/document?number=${encodeURIComponent(doc)}&csrf=${encodeURIComponent(session.csrf)}`,{credentials:'include'});
-      const p=await r.json();
-      if(!r.ok) throw new Error(p.error==='no_configurado'?'La consulta DNI/RUC no está configurada.':'No encontramos ese documento.');
-      setDoc(p.number||doc); 
-      if(p.name) setBuyerName(p.name);
-      if(p.email) setEmail(p.email);
-      if(p.phone) setPhone(p.phone);
-      if(p.address){setAddress(p.address);setQuery(p.address);}
-      setVerified(true); setDocMessage('Documento validado correctamente');
-    } catch(e) { setDocMessage(e instanceof Error?e.message:'No se pudo validar el documento.'); }
-    finally { setDocBusy(false); }
+  function goTo(next:number){setStep(next);setError('');}
+  function validate(target:number){
+    if(target===2&&delivery==='delivery'&&!deliveryAddress){setStep(2);setError('Selecciona una dirección de entrega.');return false;}
+    const controls=formRef.current?.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(`[data-checkout-step="${target}"] input,[data-checkout-step="${target}"] select,[data-checkout-step="${target}"] textarea`);
+    for(const control of controls??[]){if(!control.disabled&&!control.checkValidity()){setStep(target);requestAnimationFrame(()=>control.reportValidity());return false;}}
+    if(target===2&&delivery==='delivery'&&session?.customer&&!deliveryAddress?.id){setStep(2);setError('Guarda la dirección para continuar.');return false;}
+    return true;
   }
-  async function searchAddress(event:FormEvent) {
-    event.preventDefault(); if(!session||query.trim().length<4)return; setAddressBusy(true);
-    try { const r=await fetch(`/backend-integrations/api/address?q=${encodeURIComponent(query)}&csrf=${encodeURIComponent(session.csrf)}`,{credentials:'include'}); const p=await r.json(); setHits(Array.isArray(p.hits)?p.hits:[]); }
-    catch { setHits([]); } finally { setAddressBusy(false); }
-  }
-  function choose(hit:Hit){setSelected(hit);setHits([]);setQuery(hit.label);setRegion(hit.region);setCity(hit.city);setAddress(hit.address||hit.label);}
-  function moveMarker(lat:number,lon:number){setSelected(current=>current?{...current,lat:String(lat),lon:String(lon)}:current);}
+  function nextStep(){if(!items.length){setError('Añade una prenda para continuar.');return;}if(validate(step)){setReached(Math.max(reached,step+1));goTo(step+1);}}
   async function submit(event:FormEvent<HTMLFormElement>){
-    if(items.length===0){event.preventDefault();setError('Añade al menos una pieza antes de continuar.');return;}
-    if(!session?.csrf){event.preventDefault();setError('La sesión segura aún está cargando.');return;}
-    event.preventDefault();
-    if(placing)return;
-    if(!event.currentTarget.reportValidity())return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const payload = {
-      checkoutKey: checkoutKey.current,
-      items: items.map(item=>({slug:item.product.slug,quantity:item.quantity,color:item.color,size:item.size})),
-      documentType: docType,
-      buyerName: String(data.get('buyer_name') ?? ''),
-      buyerEmail: String(data.get('buyer_email') ?? ''),
-      buyerPhone: String(data.get('buyer_phone') ?? ''),
-      documentNumber: String(data.get('document_number') ?? ''),
-      region: String(data.get('region') ?? ''),
-      city: String(data.get('city') ?? ''),
-      address: String(data.get('address') ?? ''),
-      shippingAgency: String(data.get('shipping_agency') ?? ''),
-      paymentMethod: String(data.get('payment_method') ?? ''),
-      customerNotes: String(data.get('customer_notes') ?? ''),
-      acceptTerms: true,
-      csrf: session.csrf
-    };
-    setPlacing(true);
-    setError('');
-    try {
-      const response = await fetch(backendBrowserURL('/checkout'),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const result = await response.json().catch(()=>({}));
-      if(!response.ok||!result.ok){throw new Error(result.error??'No se pudo registrar el pedido. Inténtalo nuevamente.');}
-      clear();
-      router.push('/pedido-confirmacion');
-    } catch(cause){ setError(cause instanceof Error?cause.message:'No se pudo registrar el pedido.'); setPlacing(false); }
+    event.preventDefault();if(inFlight.current)return;
+    if(step<3){nextStep();return;}
+    if(!session?.csrf){setError('Recarga la página para volver a preparar tu sesión.');return;}
+    if(!items.length){setError('Tu carrito está vacío.');return;}
+    for(let index=1;index<=3;index++)if(!validate(index))return;
+    if(!terms){setError('Acepta los términos de compra para continuar.');return;}
+    const account=recipient==='self'?session.customer:undefined;
+    const payload={checkoutKey:checkoutKey.current,items:items.map(item=>({slug:item.product.slug,quantity:item.quantity,color:item.color,size:item.size})),recipientType:recipient,documentType:account?.documentType||docType,documentNumber:account?.documentNumber||doc.trim(),buyerName:account?.name||buyerName.trim(),buyerEmail:session.customer?.email||email.trim(),buyerPhone:account?.phone||phone.trim(),deliveryMethod:delivery,addressId:delivery==='delivery'?deliveryAddress?.id:undefined,addressDetails:delivery==='delivery'&&!deliveryAddress?.id?deliveryAddress:undefined,paymentMethod:payment,customerNotes:'',acceptTerms:terms,csrf:session.csrf};
+    inFlight.current=true;setPlacing(true);setError('');
+    try{
+      const response=await fetch(backendBrowserURL('/checkout'),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.ok)throw Error(result.error??'No se pudo registrar el pedido. Inténtalo nuevamente.');
+      clear();router.push('/pedido-confirmacion');
+    }catch(cause){setError(cause instanceof Error?cause.message:'No se pudo registrar el pedido.');setPlacing(false);inFlight.current=false;}
   }
-  const summary=<aside className="checkout-summary"><h2>Tu selección</h2><div className="summary-lines">{items.map(item=><div className="summary-line" key={`${item.product.slug}-${item.color}-${item.size}`}><img src={item.product.image} alt=""/><div><strong>{item.product.name}</strong><span>{item.quantity} · {item.color}</span></div><b>{money.format(item.product.price*item.quantity)}</b></div>)}</div><div className="summary-total"><span>Subtotal</span><strong>{money.format(subtotal)}</strong></div><p className="summary-note">El costo de envío se confirma según destino y agencia. No hay pasarela automática: coordinaremos el pago contigo.</p></aside>;
-  if(!session)return <main className="checkout-page"><div className="checkout-loading"><LoaderCircle className="spin"/>Preparando tu pedido…</div></main>;
-  if(!verified)return <main className="checkout-page"><div className="checkout-shell"><Link className="checkout-back" href={`/${locale}/catalogo`}><ArrowLeft size={15}/>Volver a la colección</Link><header className="checkout-heading"><h1>Empecemos por tu documento.</h1></header><div className="checkout-grid checkout-gate-grid"><section className="checkout-card checkout-gate"><h2>Tu documento personal</h2><label>Tipo de documento<select value={docType} onChange={e=>setDocType(e.target.value)}><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option><option value="OTRO">Otro documento personal</option></select></label><label>DNI / documento personal<span className="inline-field"><input value={doc} onChange={e=>setDoc(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void lookupDoc();}}} placeholder="Ej. 20123456" inputMode="numeric" autoFocus/><button type="button" onClick={lookupDoc} disabled={docBusy}>{docBusy?<LoaderCircle className="spin" size={16}/>:<Search size={16}/>}Validar</button></span></label>{docMessage&&<p className={docMessage.includes('validado')?'field-ok':'field-help'}>{docMessage}</p>}<button type="button" className="solid-action" style={{marginTop:20}} onClick={()=>{if(docType==='DNI'?/^\d{8}$/.test(doc.trim()):/^[a-zA-Z0-9-]{4,30}$/.test(doc.trim()))setVerified(true);else setDocMessage('Revisa tu documento antes de continuar.');}}>Completar mis datos manualmente</button><p className="field-help">Si la consulta no está disponible, puedes ingresar tus datos. Los clientes empresariales se atienden por cotización.</p><div className="checkout-gate-secure"><ShieldCheck size={17}/><span>Conexión protegida · Consulta en tiempo real</span></div></section>{summary}</div></div></main>;
-  return <main className="checkout-page"><div className="checkout-shell"><Link className="checkout-back" href={`/${locale}/catalogo`}><ArrowLeft size={15}/>Volver a la colección</Link><header className="checkout-heading"><h1>Completa tu pedido.</h1></header><div className="checkout-grid"><form className="checkout-form" ref={formRef} onSubmit={submit} noValidate><input type="hidden" name="csrf" value={session.csrf}/><input type="hidden" name="country" value="PE"/><section className="checkout-card"><div className="checkout-card-title"><div><h2>Datos del comprador</h2></div></div><div className="checkout-fields"><label>Nombre completo<input name="buyer_name" value={buyerName} onChange={e=>setBuyerName(e.target.value)} required autoComplete="name"/></label><label>Correo electrónico<input name="buyer_email" type="email" value={email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(session.customer)} required autoComplete="email"/></label><label>Teléfono / WhatsApp<input name="buyer_phone" value={phone} onChange={e=>setPhone(e.target.value)} required autoComplete="tel"/></label><label>DNI / documento personal<input name="document_number" value={doc} onChange={e=>setDoc(e.target.value)} maxLength={30} required/></label></div></section><section className="checkout-card"><div className="checkout-card-title"><div><h2>Dirección de entrega</h2></div></div><label>Buscar dirección<span className="inline-field"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Av. Arequipa 123, Lima"/><button type="button" onClick={searchAddress} disabled={addressBusy}>{addressBusy?<LoaderCircle className="spin" size={15}/>:<MapPin size={15}/>}Buscar</button></span></label>{hits.length>0&&<div className="address-hits">{hits.map((hit,i)=><button type="button" key={`${hit.lat}-${i}`} onClick={()=>choose(hit)}><MapPin size={14}/><span>{hit.label}</span></button>)}</div>}<div className="checkout-fields address-fields"><label>Región<input name="region" value={region} onChange={e=>setRegion(e.target.value)} required/></label><label>Ciudad<input name="city" value={city} onChange={e=>setCity(e.target.value)} required/></label><label className="full-field">Dirección exacta<input name="address" value={address} onChange={e=>setAddress(e.target.value)} required/></label></div>{selected&&<div className="map-preview"><DraggableMap lat={Number(selected.lat)} lon={Number(selected.lon)} onPositionChange={moveMarker}/><a href={`https://www.openstreetmap.org/?mlat=${selected.lat}&mlon=${selected.lon}#map=16/${selected.lat}/${selected.lon}`} target="_blank" rel="noreferrer">Abrir mapa completo ↗</a></div>}</section><section className="checkout-card"><div className="checkout-card-title"><span>03</span><div><h2>Envío y pago</h2><p>El equipo del taller coordinará contigo.</p></div></div><div className="checkout-fields"><label>Agencia de envío<select name="shipping_agency" defaultValue="Shalom" required><option>Shalom</option><option>Olva Courier</option></select></label><label>Método de pago<select name="payment_method" defaultValue="yape" required><option value="yape">Yape / Plin</option><option value="transferencia">Transferencia bancaria nacional</option><option value="tarjeta">Tarjeta / link de pago manual</option></select></label><label className="full-field">Notas para el taller<textarea name="customer_notes" rows={3} placeholder="Referencia, horario preferido…"/></label></div></section>{error&&<p className="checkout-error">{error}</p>}<button className="solid-action checkout-submit" type="submit" disabled={placing}>{placing?<LoaderCircle className="spin" size={17}/>:<Check size={17}/>}Registrar pedido</button><p className="checkout-privacy"><ShieldCheck size={15}/>Al continuar aceptas los términos de compra y privacidad.</p></form>{summary}</div></div></main>;
+
+  return <div className="purchase-page">
+    <header className="purchase-header"><Link href={`/${locale}`} aria-label="Ascencio Perú, inicio"><img src="/brand/ascencio-horizontal.png" alt="Ascencio Perú" width={142} height={62}/></Link><Link className="purchase-continue" href={`/${locale}/catalogo`}><span><ShoppingBag size={19}/></span>SEGUIR COMPRANDO</Link></header>
+    <main className="purchase-main">
+      {sessionFailed?<div className="purchase-state"><Info size={28}/><h1>No pudimos cargar tu pedido</h1><button className="purchase-primary" onClick={()=>window.location.reload()}>Reintentar</button></div>:!session?<div className="purchase-state" role="status"><LoaderCircle className="spin" size={28}/>Cargando…</div>:!items.length&&!placing?<div className="purchase-state"><ShoppingBag size={34}/><h1>Tu carrito está vacío</h1><Link className="purchase-primary" href={`/${locale}/catalogo`}>Ver colección <ArrowRight size={16}/></Link></div>:<div className="purchase-shell">
+        <ol className="purchase-steps" aria-label="Pasos de compra">{steps.map(({label,Icon},index)=><li key={label} className={index===step?'is-current':index<step?'is-complete':''}><button type="button" disabled={index>reached||placing} onClick={()=>goTo(index)} aria-current={index===step?'step':undefined}><span className="purchase-step-icon">{index<step?<Check size={25}/>:<Icon size={26} strokeWidth={1.35}/>}</span><span>{label}</span></button></li>)}</ol>
+        <div className="purchase-columns">
+          <form id="purchase-form" ref={formRef} onSubmit={submit} noValidate aria-busy={placing}>
+            <fieldset hidden={step!==0} data-checkout-step="0" disabled={placing} className="purchase-cart"><legend className="purchase-sr-only">Carrito de compras</legend><div className="purchase-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Total</th><th><span className="purchase-sr-only">Eliminar</span></th></tr></thead><tbody>{items.map(item=><tr key={cartItemKey(item)}><td><div className="purchase-cart-product"><Link href={`/${locale}/catalogo/${item.product.slug}`} tabIndex={-1}><img src={item.product.image} alt={item.product.name} width={78} height={102}/></Link><div><small>ASCENCIO PERÚ</small><Link href={`/${locale}/catalogo/${item.product.slug}`}>{item.product.name}</Link><span>{item.color} · {item.size}</span></div></div></td><td className="purchase-price">{money.format(item.product.price)}</td><td><div className="purchase-quantity"><button type="button" aria-label={`Restar una unidad de ${item.product.name}`} disabled={item.quantity<=1} onClick={()=>changeQuantity(cartItemKey(item),item.quantity-1)}><Minus size={13}/></button><output aria-label={`Cantidad de ${item.product.name}`}>{item.quantity}</output><button type="button" aria-label={`Añadir una unidad de ${item.product.name}`} disabled={item.quantity>=Math.min(20,item.product.stock??20)} onClick={()=>changeQuantity(cartItemKey(item),item.quantity+1)}><Plus size={13}/></button></div></td><td className="purchase-price purchase-line-total">{money.format(item.product.price*item.quantity)}</td><td><button className="purchase-remove" type="button" aria-label={`Eliminar ${item.product.name}`} onClick={()=>remove(cartItemKey(item))}><Trash2 size={17}/></button></td></tr>)}</tbody></table></div></fieldset>
+            <fieldset hidden={step!==1} data-checkout-step="1" disabled={placing} className="purchase-panel"><legend>¿Quién recibe el pedido?</legend>
+              <div className="purchase-options" role="radiogroup" aria-label="Persona que recibe"><label className={recipient==='self'?'is-selected':''}><input type="radio" name="recipient_type" value="self" checked={recipient==='self'} disabled={!session.customer} onChange={()=>setRecipient('self')}/><UserRound size={22}/><span>Recibes tú{!session.customer&&<small>Inicia sesión para usar tus datos</small>}</span></label><label className={recipient==='other'?'is-selected':''}><input type="radio" name="recipient_type" value="other" checked={recipient==='other'} onChange={()=>setRecipient('other')}/><UsersRound size={22}/><span>Recibe alguien más</span></label></div>
+              {recipient==='self'&&session.customer?<div className="purchase-recipient"><strong>{session.customer.name}</strong><span>{session.customer.email}</span><span>{session.customer.phone}</span><span>{session.customer.documentType||'DNI'}: {session.customer.documentNumber}</span></div>:<div className="purchase-fields">
+              <label className="purchase-full">Nombre y apellidos<input name="buyer_name" autoComplete="name" value={buyerName} onChange={e=>setBuyerName(e.target.value)} required minLength={3} maxLength={180}/></label>
+              <label>Correo electrónico<input name="buyer_email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(session.customer)} required maxLength={180}/></label>
+              <label>Celular / WhatsApp<input name="buyer_phone" type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} required minLength={6} maxLength={30}/></label>
+              <label>Tipo de documento<select name="document_type" value={docType} onChange={e=>setDocType(e.target.value)}><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option><option value="OTRO">Otro documento</option></select></label>
+              <label>Número de documento<input name="document_number" value={doc} onChange={e=>setDoc(e.target.value)} inputMode={docType==='DNI'?'numeric':'text'} required pattern={docType==='DNI'?'[0-9]{8}':'[a-zA-Z0-9-]{4,30}'} maxLength={docType==='DNI'?8:30}/></label>
+            </div>}</fieldset>
+            <fieldset hidden={step!==2} data-checkout-step="2" disabled={placing} className="purchase-panel">
+              <legend>Tipo de entrega</legend>
+              <div className="purchase-options" role="radiogroup" aria-label="Tipo de entrega">
+                <label className={delivery==='pickup'?'is-selected':''}><input type="radio" name="delivery_method" value="pickup" checked={delivery==='pickup'} onChange={()=>setDelivery('pickup')}/><Store size={22}/><span>Recojo en tienda<small>Gratis · Huancayo</small></span></label>
+                <label className={delivery==='delivery'?'is-selected':''}><input type="radio" name="delivery_method" value="delivery" checked={delivery==='delivery'} onChange={()=>setDelivery('delivery')}/><Truck size={22}/><span>Envío a domicilio<small>{homeShipping===0?'Gratis':money.format(homeShipping)}</small></span></label>
+              </div>
+              <div hidden={delivery!=='delivery'}>
+                <p className="purchase-delivery-note">Envío gratis desde S/ 350 en productos.</p>
+                <DeliveryAddresses authenticated={Boolean(session.customer)} csrf={session.csrf} onChange={handleAddressChange} disabled={delivery!=='delivery'||placing}/>
+              </div>
+              {delivery==='pickup'&&<div className="purchase-recipient"><strong>Taller Ascencio · Huancayo</strong><span>Recoge tu pedido en tienda.</span></div>}
+            </fieldset>
+            <fieldset hidden={step!==3} data-checkout-step="3" disabled={placing} className="purchase-panel"><legend>Método de pago</legend><div className="purchase-methods" role="radiogroup" aria-label="Método de pago"><label className={payment==='yape'?'is-selected':''}><input type="radio" name="payment_method" value="yape" checked={payment==='yape'} onChange={()=>setPayment('yape')}/><Smartphone size={23}/><span>Yape / Plin</span></label><label className={payment==='transferencia'?'is-selected':''}><input type="radio" name="payment_method" value="transferencia" checked={payment==='transferencia'} onChange={()=>setPayment('transferencia')}/><Wallet size={23}/><span>Transferencia bancaria</span></label><div className="purchase-card-unavailable" aria-disabled="true"><CreditCard size={23}/><span>Tarjeta de débito o crédito<small>Izipay · Próximamente</small></span></div></div><label className="purchase-terms"><input type="checkbox" name="accept_terms" checked={terms} onChange={e=>setTerms(e.target.checked)} required/><span>Acepto los <Link href={`/${locale}/terminos`} target="_blank">términos y condiciones</Link> y la <Link href={`/${locale}/politica-privacidad`} target="_blank">política de privacidad</Link>.</span></label><p className="purchase-pending">El pedido se registra pendiente de pago.</p></fieldset>
+            {step>0&&<button className="purchase-back" type="button" onClick={()=>goTo(step-1)} disabled={placing}><ArrowLeft size={14}/>Anterior</button>}
+            {error&&<div className="purchase-error" role="alert">{error}</div>}
+          </form>
+          <aside className="purchase-summary" aria-label="Resumen de la compra"><h1>RESUMEN DE LA COMPRA</h1>{step>0&&<div className="purchase-summary-products">{items.map(item=><div key={cartItemKey(item)}><img src={item.product.image} alt="" width={42} height={54}/><span>{item.product.name}<small>{item.quantity} × {money.format(item.product.price)}</small></span></div>)}</div>}<dl><div><dt>Subtotal</dt><dd>{money.format(subtotal)}</dd></div><div><dt>{delivery==='pickup'?'Recojo en tienda':'Envío a domicilio'}</dt><dd>{shipping===0?'Gratis':money.format(shipping)}</dd></div><div className="purchase-total"><dt>Total</dt><dd>{money.format(subtotal+shipping)}</dd></div></dl>{step<3?<button className="purchase-primary" type="button" onClick={nextStep}>SIGUIENTE <ArrowRight size={18}/></button>:<button className="purchase-primary" type="submit" form="purchase-form" disabled={placing}>{placing?<LoaderCircle size={17} className="spin"/>:<Check size={17}/>} {placing?'REGISTRANDO…':'CONFIRMAR PEDIDO'}</button>}</aside>
+        </div>
+      </div>}
+    </main>
+    <RetailFooter/>
+  </div>;
 }

@@ -157,18 +157,22 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 			Color    string `json:"color"`
 			Size     string `json:"size"`
 		} `json:"items"`
-		BuyerEmail     string `json:"buyerEmail"`
-		BuyerPhone     string `json:"buyerPhone"`
-		DocumentNumber string `json:"documentNumber"`
-		DocumentType   string `json:"documentType"`
-		Region         string `json:"region"`
-		City           string `json:"city"`
-		Address        string `json:"address"`
-		ShippingAgency string `json:"shippingAgency"`
-		PaymentMethod  string `json:"paymentMethod"`
-		CustomerNotes  string `json:"customerNotes"`
-		AcceptTerms    bool   `json:"acceptTerms"`
-		CSRF           string `json:"csrf"`
+		BuyerEmail     string                 `json:"buyerEmail"`
+		BuyerPhone     string                 `json:"buyerPhone"`
+		DocumentNumber string                 `json:"documentNumber"`
+		DocumentType   string                 `json:"documentType"`
+		Region         string                 `json:"region"`
+		City           string                 `json:"city"`
+		Address        string                 `json:"address"`
+		ShippingAgency string                 `json:"shippingAgency"`
+		DeliveryMethod string                 `json:"deliveryMethod"`
+		AddressID      int64                  `json:"addressId"`
+		AddressDetails *store.DeliveryAddress `json:"addressDetails"`
+		RecipientType  string                 `json:"recipientType"`
+		PaymentMethod  string                 `json:"paymentMethod"`
+		CustomerNotes  string                 `json:"customerNotes"`
+		AcceptTerms    bool                   `json:"acceptTerms"`
+		CSRF           string                 `json:"csrf"`
 	}
 	if err := json.NewDecoder(c.R.Body).Decode(&input); err != nil {
 		a.writeAPI(c.W, http.StatusBadRequest, map[string]string{"error": "Solicitud inválida."})
@@ -220,6 +224,53 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 	}
 	var errors []string
 	get := func(v string) string { return strings.TrimSpace(v) }
+	if input.RecipientType == "self" {
+		if c.Customer == nil {
+			errors = append(errors, "Inicia sesión para usar tus datos.")
+		} else {
+			input.BuyerName = c.Customer.Name
+			input.BuyerPhone = c.Customer.Phone
+			input.DocumentNumber = c.Customer.DocumentNumber
+			input.DocumentType = c.Customer.DocumentType
+		}
+	} else if input.RecipientType != "" && input.RecipientType != "other" {
+		errors = append(errors, "Selecciona quién recibe el pedido.")
+	}
+	switch input.DeliveryMethod {
+	case "pickup":
+		input.Region, input.City, input.Address = "Junín", "Huancayo", "Recojo en tienda · Taller Ascencio, Huancayo"
+		input.ShippingAgency = "Recojo en tienda"
+	case "delivery":
+		input.ShippingAgency = "Envío a domicilio"
+		var selected *store.DeliveryAddress
+		if input.AddressID > 0 {
+			if c.Customer == nil {
+				a.writeAPI(c.W, 401, map[string]string{"error": "Inicia sesión para usar una dirección guardada."})
+				return
+			}
+			address, err := a.Store.CustomerAddress(c.R.Context(), c.Customer.ID, input.AddressID)
+			if err != nil {
+				a.writeAPI(c.W, 422, map[string]string{"error": "La dirección seleccionada ya no está disponible. Elige otra."})
+				return
+			}
+			selected = &address
+		} else if input.AddressDetails != nil {
+			selected = input.AddressDetails
+		}
+		if selected != nil {
+			if err := selected.Validate(); err != nil {
+				a.writeAPI(c.W, 422, map[string]string{"error": err.Error()})
+				return
+			}
+			input.Region, input.City, input.Address = selected.Region, selected.City, selected.FullAddress()
+			if selected.Reference != "" {
+				input.CustomerNotes = "Referencia: " + selected.Reference + "\n" + input.CustomerNotes
+			}
+		}
+	case "": // Compatibility with the existing server-rendered checkout.
+	default:
+		errors = append(errors, "Selecciona un tipo de entrega válido.")
+	}
 
 	required := []string{input.BuyerName, input.BuyerEmail, input.BuyerPhone, input.DocumentNumber, input.Region, input.City, input.Address, input.ShippingAgency, input.PaymentMethod}
 	for _, field := range required {
@@ -246,7 +297,7 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 			errors = append(errors, err.Error())
 		}
 	}
-	if !containsString(a.CFG.ShippingAgencies, get(input.ShippingAgency)) {
+	if input.DeliveryMethod == "" && !containsString(a.CFG.ShippingAgencies, get(input.ShippingAgency)) {
 		errors = append(errors, "Selecciona una agencia válida.")
 	}
 	if _, ok := a.CFG.PaymentMethods[get(input.PaymentMethod)]; !ok {
@@ -275,6 +326,7 @@ func (a *App) HandleAPICheckout(c *Ctx) {
 		City:           get(input.City),
 		Address:        get(input.Address),
 		ShippingAgency: get(input.ShippingAgency),
+		DeliveryMethod: input.DeliveryMethod,
 		PaymentMethod:  get(input.PaymentMethod),
 		CustomerNotes:  strings.TrimSpace(input.CustomerNotes),
 	}

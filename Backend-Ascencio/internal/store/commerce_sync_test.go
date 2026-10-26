@@ -91,9 +91,18 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	buyer := Buyer{CheckoutKey: "commerce-test-checkout", BuyerName: "Cliente de prueba", BuyerEmail: "commerce@example.invalid", BuyerPhone: "999000000", DocumentNumber: "00000000", Region: "Prueba", City: "Prueba", Address: "Dirección de prueba", ShippingAgency: "Shalom", PaymentMethod: "transferencia"}
+	buyer.DeliveryMethod = "delivery"
 	order, err := s.CreateCheckoutOrder(ctx, map[string]int{"prenda-prueba": 1}, "PE", buyer, "127.0.0.1", "test", true, "es")
 	if err != nil {
 		t.Fatal(err)
+	}
+	var subtotal, shipping, amount float64
+	var delivery string
+	if err = shop.QueryRow(ctx, `SELECT subtotal,shipping_cost,amount,shipping_agency FROM orders WHERE id=$1`, order.ID).Scan(&subtotal, &shipping, &amount, &delivery); err != nil {
+		t.Fatal(err)
+	}
+	if subtotal != 100 || shipping != 20 || amount != 120 || order.Amount != 120 || delivery != "Envío a domicilio" {
+		t.Fatalf("Incorrect persisted shipping/total: %v, %v, %v, %v, %s", subtotal, shipping, amount, order.Amount, delivery)
 	}
 	retry, err := s.CreateCheckoutOrder(ctx, map[string]int{"prenda-prueba": 1}, "PE", buyer, "", "test", true, "es")
 	if err != nil || retry.ID != order.ID {
@@ -158,6 +167,7 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 		t.Fatalf("Duplicate client: %d", count)
 	}
 	buyer.CheckoutKey = "paid-checkout"
+	buyer.DeliveryMethod = "pickup"
 	paidOrder, err := s.CreateCheckoutOrder(ctx, map[string]int{"prenda-prueba": 1}, "PE", buyer, "", "test", true, "es")
 	if err != nil {
 		t.Fatal(err)

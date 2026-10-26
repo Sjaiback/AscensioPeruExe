@@ -141,6 +141,9 @@ func registerRoutes(mux *http.ServeMux, app *handlers.App, cfg *config.Config) {
 	mux.HandleFunc("OPTIONS /api/v1/cart", wrap(app.HandleAPICart))
 	mux.HandleFunc("POST /api/v1/auth/register", wrap(app.HandleAPIRegister))
 	mux.HandleFunc("POST /api/v1/auth/profile", wrap(app.HandleAPICompleteProfile))
+	for _, method := range []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"} {
+		mux.HandleFunc(method+" /api/v1/addresses", wrap(app.HandleAPIAddresses))
+	}
 	for _, method := range []string{"POST", "OPTIONS"} {
 		mux.HandleFunc(method+" /api/v1/auth/social-email", wrap(app.HandleAPISocialEmail))
 		mux.HandleFunc(method+" /api/v1/auth/social-confirm", wrap(app.HandleAPISocialConfirm))

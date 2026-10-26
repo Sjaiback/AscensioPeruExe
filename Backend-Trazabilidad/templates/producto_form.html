@@ -138,15 +138,14 @@
 
   <div class="col-md-4">
     <div class="card" id="yarn-composition-editor">
-      <div class="card-header d-flex justify-content-between align-items-center"><span>Composición</span><span class="small text-muted">Opcional hasta definir la receta</span></div>
+      <div class="card-header d-flex justify-content-between align-items-center"><span>Hilos de la prenda</span><span class="small text-muted">Por prenda</span></div>
       <div class="card-body">
-        <p class="small text-muted mb-3">Añade cada hilo, indica su porcentaje y el consumo por prenda. La mezcla debe sumar 100 %.</p>
+        <p class="small text-muted mb-3">Selecciona los hilos y sus gramos por prenda. Los porcentajes se calculan automáticamente.</p>
         {{ if .LegacyComposition }}<div class="alert alert-warning small">Esta prenda tiene una composición anterior por fibras. Selecciona sus hilos para recalcularla; no se reemplazará hasta guardar.</div>{{ end }}
         <div data-cards></div>
         <button class="btn btn-outline-primary btn-sm mb-3" type="button" data-add>+ Añadir hilo</button>
-        <div class="d-flex justify-content-between align-items-center mb-2"><strong>Mezcla</strong><span data-total class="badge text-bg-secondary">0 % / 100 %</span></div>
+        <div class="d-flex justify-content-between align-items-center mb-2"><strong>Peso total</strong><span data-total class="badge text-bg-secondary">0 g</span></div>
         <p class="small text-muted" data-message role="status" aria-live="polite"></p>
-        <button class="btn btn-primary w-100" type="button" data-apply disabled>Aplicar composición</button>
         <div class="border-top mt-3 pt-3"><h6 class="mb-2">Resultado por fibra</h6><div data-result aria-live="polite"></div></div>
         <input type="hidden" name="composicion_hilos" data-recipe>
       </div>
