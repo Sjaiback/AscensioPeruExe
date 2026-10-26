@@ -19,10 +19,6 @@
   <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-datos">Datos</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-comp">Composición</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ficha">Ficha técnica</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-codcli">Códigos cliente</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-docs">Documentos</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-prov">Proveedores</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cli">Clientes</button></li>
 </ul>
 
 <div class="tab-content">
@@ -61,6 +57,19 @@
     <div class="alert alert-light border d-flex justify-content-between align-items-center gap-3">
       <span><strong>Costo estimado de materiales por prenda</strong><br><small class="text-muted">Se calcula con gramos por prenda + merma y el último precio de compra del hilo.</small></span>
       {{ if .CostoMaterialesCompleto }}<strong>USD {{ money .CostoMateriales }}</strong>{{ else }}<span class="badge text-bg-warning">Precio de hilo pendiente</span>{{ end }}
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Rentabilidad estimada</div>
+      <div class="card-body">
+        {{ if .CostoMaterialesCompleto }}
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4"><label class="form-label">Precio de venta (PEN)</label><input id="detail-sale-price" class="form-control" type="number" min="0" step="0.01" value="{{ with .WebStock }}{{ .precio }}{{ end }}"></div>
+          <div class="col-md-4"><label class="form-label">Tipo de cambio PEN/USD</label><input id="detail-fx" class="form-control" type="number" min="0.01" step="0.001" value="3.75"></div>
+          <div class="col-md-4"><div id="detail-profitability" class="small text-muted">Ingresa el precio de venta para calcular.</div></div>
+        </div>
+        <div class="form-text mt-3">Incluye hilo y merma. No incluye mano de obra, empaque, envío ni impuestos.</div>
+        {{ else }}<p class="text-muted mb-0">Registra el precio de compra de cada hilo para calcular la rentabilidad.</p>{{ end }}
+      </div>
     </div>
     {{ if .FibrasCalculadas }}
     <div class="card mb-3">
@@ -118,84 +127,8 @@
     </div>
   </div>
 
-  <div class="tab-pane fade" id="tab-codcli">
-    <div class="card">
-      <div class="card-header">Códigos de cliente</div>
-      <div class="card-body">
-        {{ if .CodigosCliente }}
-        <table class="table table-sm mb-0">
-          <thead><tr><th>Cliente</th><th>Código externo</th></tr></thead>
-          <tbody>
-          {{ range .CodigosCliente }}
-            <tr><td>{{ .codigo_cliente }}</td><td>{{ .codigo_externo_cliente }}</td></tr>
-          {{ end }}
-          </tbody>
-        </table>
-        {{ else }}
-          <p class="text-muted">Sin códigos de cliente registrados.</p>
-        {{ end }}
-      </div>
-    </div>
-  </div>
-
-  <div class="tab-pane fade" id="tab-docs">
-    <div class="card">
-      <div class="card-header">Documentos</div>
-      <div class="card-body">
-        {{ if .Documentos }}
-        <table class="table table-sm mb-0">
-          <thead><tr><th>Tipo</th><th>Versión</th><th>Ubicación</th><th>Fecha</th><th>Motivo</th></tr></thead>
-          <tbody>
-          {{ range .Documentos }}
-            <tr>
-              <td>{{ .tipo_documento }}</td>
-              <td>{{ .codigo_version }}</td>
-              <td>{{ .ubicacion_referencia }}</td>
-              <td>{{ datef .fecha_registro }}</td>
-              <td>{{ .motivo_cambio }}</td>
-            </tr>
-          {{ end }}
-          </tbody>
-        </table>
-        {{ else }}
-          <p class="text-muted">Sin documentos registrados.</p>
-        {{ end }}
-      </div>
-    </div>
-  </div>
-
-  <div class="tab-pane fade" id="tab-prov">
-    <div class="card">
-      <div class="card-header">Proveedores que abastecen</div>
-      <div class="card-body">
-        {{ if .Proveedores }}
-        <ul class="list-group list-group-flush">
-        {{ range .Proveedores }}
-          <li class="list-group-item">{{ .codigo_proveedor }} — {{ .razon_social_nombres }}</li>
-        {{ end }}
-        </ul>
-        {{ else }}
-          <p class="text-muted">Sin proveedores asociados.</p>
-        {{ end }}
-      </div>
-    </div>
-  </div>
-
-  <div class="tab-pane fade" id="tab-cli">
-    <div class="card">
-      <div class="card-header">Clientes interesados</div>
-      <div class="card-body">
-        {{ if .ClientesInteres }}
-        <ul class="list-group list-group-flush">
-        {{ range .ClientesInteres }}
-          <li class="list-group-item">{{ .codigo_cliente }} — {{ .razon_social }}</li>
-        {{ end }}
-        </ul>
-        {{ else }}
-          <p class="text-muted">Sin clientes interesados registrados.</p>
-        {{ end }}
-      </div>
-    </div>
-  </div>
 </div>
+{{ if .CostoMaterialesCompleto }}<script>
+(()=>{const sale=document.getElementById('detail-sale-price'),fx=document.getElementById('detail-fx'),out=document.getElementById('detail-profitability'),cost={{ printf "%.6f" .CostoMateriales }};function update(){const p=Number(sale.value),r=Number(fx.value);if(!(p>0&&r>0)){out.textContent='Ingresa el precio de venta para calcular.';return}const material=cost*r,margin=p-material,pct=margin/p*100;out.innerHTML='<strong>Costo materiales: S/ '+material.toFixed(2)+'</strong><br><span class="'+(margin>=0?'text-success':'text-danger')+'">Margen: S/ '+margin.toFixed(2)+' ('+pct.toFixed(1)+'%)</span>'}sale.addEventListener('input',update);fx.addEventListener('input',update);update()})();
+</script>{{ end }}
 {{ end }}
