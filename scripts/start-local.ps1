@@ -1,6 +1,6 @@
-param([switch]$Restart,[switch]$Monolith,[switch]$ResetAdmin)
+param([switch]$Restart,[switch]$Monolith,[switch]$ResetAdmin,[switch]$Sandbox)
 if(-not $Monolith){
- & (Join-Path $PSScriptRoot 'start-soa.ps1') -Restart:$Restart -ResetAdmin:$ResetAdmin
+ & (Join-Path $PSScriptRoot 'start-soa.ps1') -Restart:$Restart -ResetAdmin:$ResetAdmin -Sandbox:$Sandbox
  return
 }
 $ErrorActionPreference='Stop'
@@ -22,16 +22,30 @@ New-Item -ItemType Directory -Path $taskRuntime -Force | Out-Null
 $taskAdminDir=Join-Path $taskRuntime 'soa'
 New-Item -ItemType Directory -Path $taskAdminDir -Force | Out-Null
 $taskAdminPath=Join-Path $taskAdminDir 'erp-admin-password.txt'
+function New-TaskAdminPassword {
+ $taskBytes=New-Object byte[] 12
+ $taskRng=[Security.Cryptography.RandomNumberGenerator]::Create()
+ $taskRng.GetBytes($taskBytes);$taskRng.Dispose()
+ return [Convert]::ToBase64String($taskBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+}
 $taskAdminCreated=$false
 if(-not(Test-Path -LiteralPath $taskAdminPath)){
- $taskAdminBytes=New-Object byte[] 12
- $taskAdminRng=[Security.Cryptography.RandomNumberGenerator]::Create()
- $taskAdminRng.GetBytes($taskAdminBytes);$taskAdminRng.Dispose()
- [IO.File]::WriteAllText($taskAdminPath,[Convert]::ToBase64String($taskAdminBytes).TrimEnd('=').Replace('+','-').Replace('/','_'))
+ [IO.File]::WriteAllText($taskAdminPath,(New-TaskAdminPassword))
  $taskAdminCreated=$true
 }
 $taskAdminPassword=[IO.File]::ReadAllText($taskAdminPath).Trim()
-if($taskAdminPassword.Length -lt 10){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
+if($Sandbox){
+ [IO.File]::WriteAllText($taskAdminPath,'admin')
+ $taskAdminPassword='admin'
+ $ResetAdmin=$true
+ $taskAdminCreated=$true
+}elseif($taskAdminPassword -eq 'admin'){
+ $taskAdminPassword=New-TaskAdminPassword
+ [IO.File]::WriteAllText($taskAdminPath,$taskAdminPassword)
+ $ResetAdmin=$true
+ $taskAdminCreated=$true
+}
+if($taskAdminPassword.Length -lt 10 -and $taskAdminPassword -ne 'admin'){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 if($Restart){
  foreach($taskPort in @(3000,5000,8080)){
   $taskListeners=Get-NetTCPConnection -State Listen -LocalPort $taskPort -ErrorAction SilentlyContinue
@@ -54,7 +68,7 @@ function Start-LocalService($taskName,$taskPort,$taskDir,$taskFile,$taskArgs){
  Write-Output "$taskName iniciado (PID $($taskProcess.Id), puerto $taskPort)."
 }
 $taskPrevious=@{}
-foreach($taskKey in @('PORT','DATABASE_URL','ERP_BIND_HOST','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN')){$taskPrevious[$taskKey]=[Environment]::GetEnvironmentVariable($taskKey)}
+foreach($taskKey in @('PORT','DATABASE_URL','ERP_BIND_HOST','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','ERP_ALLOW_WEAK_LOCAL_PASSWORD')){$taskPrevious[$taskKey]=[Environment]::GetEnvironmentVariable($taskKey)}
 try{
  Push-Location (Join-Path $taskRoot 'Backend-Ascencio')
  try{if(-not(Get-NetTCPConnection -State Listen -LocalPort 8080 -ErrorAction SilentlyContinue)){& $taskGo build -o (Join-Path $taskRuntime 'ecommerce.exe') ./cmd/api;if($LASTEXITCODE -ne 0){throw 'No se pudo compilar la API.'}}}finally{Pop-Location}
@@ -66,6 +80,7 @@ try{
  $env:SESSION_SECRET=$taskValues.SESSION_SECRET
  $env:ERP_ADMIN_USER='admin';$env:ERP_ADMIN_PASSWORD=$taskAdminPassword
  if($ResetAdmin){$env:ERP_RESET_ADMIN='true'}else{$env:ERP_RESET_ADMIN=$null}
+ if($Sandbox){$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD='true'}else{$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD=$null}
  Start-LocalService 'erp' 5000 (Join-Path $taskRoot 'Backend-Trazabilidad') (Join-Path $taskRuntime 'erp.exe') @()
  $env:PORT='3000'
  Start-LocalService 'frontend' 3000 (Join-Path $taskRoot 'Frontend') $taskNode @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--hostname','127.0.0.1','--port','3000')
@@ -81,7 +96,9 @@ foreach($taskURL in @('http://127.0.0.1:8080/api/v1/products','http://127.0.0.1:
  Write-Output "Verificado: $taskURL"
 }
 Write-Output 'Web http://localhost:3000/es · ERP http://localhost:5000 · API http://localhost:8080'
-if($taskAdminCreated -or $ResetAdmin){
+if($Sandbox){
+ Write-Output 'ERP acceso (SANDBOX): usuario admin · contraseña admin'
+}elseif($taskAdminCreated -or $ResetAdmin){
  Write-Output "ERP acceso: usuario admin · contraseña $taskAdminPassword"
 }else{
  Write-Output 'ERP acceso: usuario admin · contraseña en .local-runtime\soa\erp-admin-password.txt (o la que hayas definido en el ERP)'

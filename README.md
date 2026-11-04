@@ -52,6 +52,19 @@ cambio hecho en `/cuenta/contrasena` se conserva. Si la olvidaste, reinicia con
 `./scripts/start-local.ps1 -Restart -ResetAdmin` para volver a la del archivo
 (borra antes el archivo si prefieres generar una nueva).
 
+### Modo sandbox (solo equipo aislado)
+
+Para pruebas rápidas puedes arrancar con credencial fija `admin` / `admin`:
+
+```powershell
+./scripts/start-local.ps1 -Restart -Sandbox
+```
+
+Ese modo escribe `admin` en el archivo de contraseña, recrea el administrador en
+cada arranque y habilita la excepción de contraseña débil. El servidor sigue
+escuchando solo en `127.0.0.1`. Al arrancar sin `-Sandbox` se genera de nuevo
+una contraseña fuerte y se restablece el hash automáticamente.
+
 Comprueba el stack sin escribir datos:
 
 ```powershell

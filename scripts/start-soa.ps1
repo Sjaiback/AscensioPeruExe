@@ -1,4 +1,4 @@
-param([switch]$Restart,[switch]$ResetAdmin)
+param([switch]$Restart,[switch]$ResetAdmin,[switch]$Sandbox)
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskRuntime=Join-Path $taskRoot '.local-runtime\soa'
@@ -21,16 +21,33 @@ if($taskToken.Length -lt 32){throw 'Token SOA local inválido.'}
 # Credenciales del administrador para el entorno local: se crean una sola vez y
 # se reutilizan para no romper la sesión guardada ni imprimir secretos nuevos.
 $taskAdminPath=Join-Path $taskRuntime 'erp-admin-password.txt'
+function New-TaskAdminPassword {
+ $taskBytes=New-Object byte[] 12
+ $taskRng=[Security.Cryptography.RandomNumberGenerator]::Create()
+ $taskRng.GetBytes($taskBytes);$taskRng.Dispose()
+ return [Convert]::ToBase64String($taskBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+}
 $taskAdminCreated=$false
 if(-not(Test-Path -LiteralPath $taskAdminPath)){
- $taskAdminBytes=New-Object byte[] 12
- $taskAdminRng=[Security.Cryptography.RandomNumberGenerator]::Create()
- $taskAdminRng.GetBytes($taskAdminBytes);$taskAdminRng.Dispose()
- [IO.File]::WriteAllText($taskAdminPath,[Convert]::ToBase64String($taskAdminBytes).TrimEnd('=').Replace('+','-').Replace('/','_'))
+ [IO.File]::WriteAllText($taskAdminPath,(New-TaskAdminPassword))
  $taskAdminCreated=$true
 }
 $taskAdminPassword=[IO.File]::ReadAllText($taskAdminPath).Trim()
-if($taskAdminPassword.Length -lt 10){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
+if($Sandbox){
+ # Sandbox: credencial fija admin/admin. Solo para un equipo aislado; el
+ # servidor sigue atado a 127.0.0.1 y el modo se pide explícitamente.
+ [IO.File]::WriteAllText($taskAdminPath,'admin')
+ $taskAdminPassword='admin'
+ $ResetAdmin=$true
+ $taskAdminCreated=$true
+}elseif($taskAdminPassword -eq 'admin'){
+ # Al salir del sandbox se genera una clave fuerte y se reemplaza el hash.
+ $taskAdminPassword=New-TaskAdminPassword
+ [IO.File]::WriteAllText($taskAdminPath,$taskAdminPassword)
+ $ResetAdmin=$true
+ $taskAdminCreated=$true
+}
+if($taskAdminPassword.Length -lt 10 -and $taskAdminPassword -ne 'admin'){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 $taskServices=[ordered]@{portal=5100;crm=5101;catalogo=5102;inventario=5103;compras=5104;pedidos=5105;pagos=5106;personal=5107}
 function Get-TaskListener($taskPort){@(Get-NetTCPConnection -State Listen -LocalPort $taskPort -ErrorAction SilentlyContinue)}
 function Assert-TaskOwned($taskPort){
@@ -73,7 +90,7 @@ if($Restart){
  foreach($taskPort in $taskServices.Values){foreach($taskListener in (Get-TaskListener $taskPort)){Stop-Process -Id $taskListener.OwningProcess}}
  foreach($taskPort in $taskServices.Values){Wait-TaskPortFree $taskPort}
 }elseif(@($taskServices.Values | Where-Object {(Get-TaskListener $_).Count}).Count){throw 'Hay servicios SOA parciales; usa -Restart para reemplazar solo los procesos de este proyecto.'}
-$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','PIPER_BIN','PIPER_MODEL','EDGE_TTS_BIN','EDGE_TTS_VOICE','GEMINI_API_KEY','GEMINI_MODEL')
+$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','ERP_ALLOW_WEAK_LOCAL_PASSWORD','PIPER_BIN','PIPER_MODEL','EDGE_TTS_BIN','EDGE_TTS_VOICE','GEMINI_API_KEY','GEMINI_MODEL')
 $taskPrevious=@{};foreach($taskKey in $taskKeys){$taskPrevious[$taskKey]=[Environment]::GetEnvironmentVariable($taskKey)}
 $taskStarted=@()
 function Start-TaskProcess($taskName,$taskFile,$taskDir,$taskArgs=@()){
@@ -108,6 +125,7 @@ try{
  $env:SESSION_SECRET=$taskValues.SESSION_SECRET
  $env:ERP_ADMIN_USER='admin';$env:ERP_ADMIN_PASSWORD=$taskAdminPassword
  if($ResetAdmin){$env:ERP_RESET_ADMIN='true'}else{$env:ERP_RESET_ADMIN=$null}
+ if($Sandbox){$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD='true'}else{$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD=$null}
  $env:PIPER_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\piper.exe'
  $env:PIPER_MODEL=Join-Path $taskRoot '.local-runtime\piper\es_MX-ald-medium.onnx'
  $env:EDGE_TTS_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\edge-tts.exe'
@@ -146,7 +164,9 @@ try{
 }finally{foreach($taskKey in $taskKeys){[Environment]::SetEnvironmentVariable($taskKey,$taskPrevious[$taskKey])}}
 Write-Output 'SOA local: ERP/ESB http://localhost:5000 · Web http://localhost:3000/es'
 Write-Output 'Estado http://localhost:5000/soa/health · Contratos http://localhost:5000/soa/openapi.json'
-if($taskAdminCreated -or $ResetAdmin){
+if($Sandbox){
+ Write-Output 'ERP acceso (SANDBOX): usuario admin · contraseña admin'
+}elseif($taskAdminCreated -or $ResetAdmin){
  Write-Output "ERP acceso: usuario admin · contraseña $taskAdminPassword (guardada en .local-runtime\soa\erp-admin-password.txt)"
 }else{
  Write-Output 'ERP acceso: usuario admin · contraseña en .local-runtime\soa\erp-admin-password.txt (o la que hayas definido en el ERP)'
