@@ -12,11 +12,11 @@ func TestDashboardTaskPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := &App{tpl: templates} // Navigation must work without querying a database.
-	for _, tc := range []struct{ url, title string }{{"/", "El taller, en orden."}, {"/?area=web", "Tienda web"}} {
+	for _, tc := range []struct{ url, title string }{{"/", ""}, {"/?area=web", "Tienda web"}} {
 		w := httptest.NewRecorder()
 		app.hDashboard(w, httptest.NewRequest("GET", tc.url, nil))
 		body := w.Body.String()
-		if w.Code != 200 || !strings.Contains(body, tc.title) {
+		if w.Code != 200 || (tc.title != "" && !strings.Contains(body, tc.title)) {
 			t.Fatalf("%s: %d %s", tc.url, w.Code, body)
 		}
 		if strings.Contains(body, "Abrir área") || strings.Contains(body, "sidebar-group") {

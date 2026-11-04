@@ -2,17 +2,62 @@
 
 ## Desarrollo local (Windows)
 
-El arranque local utiliza ahora servicios por proceso y un ESB HTTP en el puerto 5000.
+El arranque local utiliza servicios por proceso y un ESB HTTP en el puerto 5000.
 Consulta el [informe de implementación SOA](docs/INFORME-SOA-IMPLEMENTACION.md), sus diagramas y límites.
 El estado está en `http://localhost:5000/soa/health` y los contratos en `http://localhost:5000/soa/openapi.json`.
 La separación es transicional: se conserva la base ERP compartida y el puente SQL comercial.
 El despliegue Docker descrito más abajo sigue siendo el modo monolítico anterior; aún no despliega estos procesos SOA.
 
-Desde PowerShell en esta carpeta ejecuta `./scripts/start-local.ps1`.
-Para recompilar los servidores y recargar cambios: `./scripts/start-local.ps1 -Restart`.
+Si PowerShell bloquea los scripts, habilítalos solo para esa sesión:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+```
+
+Arranque y parada:
+
+```powershell
+./scripts/start-local.ps1            # arranca lo que falte
+./scripts/start-local.ps1 -Restart   # recompila y reinicia todo
+./scripts/stop-local.ps1             # detiene solo los procesos de este proyecto
+```
+
 Necesita PostgreSQL activo, Go, Node.js, las dependencias del frontend instaladas y los archivos privados `.env` configurados.
-Abre la web en `http://localhost:3000/es` y el ERP en `http://localhost:5000`.
-Los archivos temporales de Go son servidores locales; no se instala una aplicación de escritorio.
+
+| Servicio | URL |
+|---|---|
+| Tienda web | `http://localhost:3000/es` |
+| ERP / ESB | `http://localhost:5000` |
+| API del ecommerce | `http://localhost:8080` |
+| Servicios internos | `5100`–`5107` (solo `127.0.0.1`) |
+
+### Acceso al ERP
+
+El ERP exige sesión. La primera vez el script genera una contraseña aleatoria y la
+guarda en `.local-runtime/soa/erp-admin-password.txt`; también la imprime al
+arrancar. El usuario es `admin` (configurable con `ERP_ADMIN_USER`).
+
+- `SESSION_SECRET` (en `Backend-Ascencio/.env`, mínimo 32 caracteres) firma la
+  cookie de sesión y se comparte con los procesos del ERP. Sin él, el arranque falla.
+- `ERP_ADMIN_PASSWORD` fija la contraseña del administrador. Si se omite y no hay
+  usuarios, se genera una temporal.
+- `ERP_AUTH=off` desactiva la autenticación. Es una salida explícita para demos:
+  no la uses fuera de un equipo aislado.
+- Roles: `admin` (todo), `operador` (todo salvo usuarios y auditoría) y `consulta`
+  (solo lectura). Se gestionan en `/usuarios`; la actividad queda registrada en
+  `/auditoria`.
+
+El arranque no pisa la contraseña de un administrador que ya existe, así que un
+cambio hecho en `/cuenta/contrasena` se conserva. Si la olvidaste, reinicia con
+`./scripts/start-local.ps1 -Restart -ResetAdmin` para volver a la del archivo
+(borra antes el archivo si prefieres generar una nueva).
+
+Comprueba el stack sin escribir datos:
+
+```powershell
+./scripts/verify-soa.ps1
+```
+
 Los registros están en `.local-runtime/`. No contiene información que deba publicarse.
 
 La guía del flujo integrado, pruebas y pendientes está en [docs/ENTREGA-20261007.md](docs/ENTREGA-20261007.md).
@@ -42,21 +87,25 @@ Seguridad del puente: solo responde cuando **PUBLISH_TOKEN** (ecommerce) coincid
 
 ```
 D:\AscencioPeruProyecto
-├── Backend-Ascencio/          # ecommerce Go API (:8080)
+├── Backend-Ascencio/          # ecommerce Go API (:8080) y migraciones de su base
 │   ├── cmd/api/main.go        # rutas, incl. POST /api/v1/admin/products
 │   ├── internal/handlers/publish.go   # receptor del puente (multipart)
-│   ├── internal/store/publish.go      # UpsertPublishedProduct
+│   ├── internal/store/        # catálogo, pedidos y puente comercial
 │   └── data/assets/           # imágenes (img, uploads…)
-├── Backend-Trazabilidad/      # CRM Go (:5000)
-│   ├── main.go                # rutas, incl. productos/{id}/publicar
-│   ├── handlers_publicar.go   # form + envío multipart al ecommerce
-│   └── templates/producto_publicar.html
+├── Backend-Trazabilidad/      # ERP Go: ESB (:5000) + servicios internos (5100–5107)
+│   ├── main.go                # rutas, migraciones y arranque
+│   ├── auth.go / usuarios.go  # sesión firmada, roles y gestión de accesos
+│   ├── soa_runtime.go         # ESB, token interno y enrutado por servicio
+│   └── templates/             # ERP server-rendered
 ├── Frontend/                  # Next.js (:3000)
 ├── database/init/             # dumps para crear las 2 DBs
-│   ├── 01_cmr_ascencio.sql    # → CRM_Ascencio (schema + datos)
+│   ├── 01_cmr_ascencio.sql    # → CRM_Ascencio (ERP)
 │   ├── 02_ascencio_schema.sql # → ascencio
 │   └── 03_ascencio_seed.sql   # → ascencio (datos de ejemplo)
-└── deploy/                    # docker-compose, Dockerfiles, nginx, pg-init
+├── scripts/                   # start-local, start-soa, stop-local, verify-soa
+├── docs/legacy/               # material histórico (no ejecutar)
+├── deploy/                    # docker-compose, Dockerfiles, nginx, pg-init
+└── .github/workflows/ci.yml   # vet + tests Go, typecheck + lint del frontend
 ```
 
 ## Despliegue en VPS (Docker Compose)
@@ -111,7 +160,33 @@ Respuesta esperada:
 
 ## Desarrollo local (sin Docker)
 
-- **CRM**: `PostgreSQL 18` corriendo con bases `CRM_Ascencio` y `ascencio`; luego
-  `go run .` en `Backend-Trazabilidad` (puerto 5000) — rellena `DATABASE_URL` si no usas el default.
-- **Ecommerce**: `go run ./cmd/api` en `Backend-Ascencio` (puerto 8080) con `.env` (ver `Backend-Ascencio/.env.example`).
-- **Frontend**: `npm ci && npm run dev` en `Frontend` con `Frontend/.env` (ver `Frontend/.env.example`).
+El camino recomendado es `scripts/start-local.ps1`. Para levantar una pieza a mano:
+
+- **ERP monolítico**: `PostgreSQL 18` con la base `CRM_Ascencio`; en `Backend-Trazabilidad`
+  define `DATABASE_URL`, `SESSION_SECRET` (32+), `ERP_BIND_HOST=127.0.0.1` y
+  `ERP_ADMIN_PASSWORD`, y ejecuta `go run .` (puerto 5000).
+- **Ecommerce**: `go run ./cmd/api` en `Backend-Ascencio` (puerto 8080) con `.env`
+  (ver `Backend-Ascencio/.env.example`).
+- **Frontend**: `npm ci && npm run dev` en `Frontend` con `Frontend/.env`
+  (ver `Frontend/.env.example`).
+
+## Pruebas y CI
+
+```powershell
+# Backend (desde cada módulo)
+go vet ./...
+go test ./... -count=1
+
+# Frontend
+cd Frontend
+npm run typecheck
+npm run lint
+```
+
+Las pruebas del puente comercial se omiten si no defines `SHOP_COMMERCE_TEST_DSN` y
+`ERP_COMMERCE_TEST_DSN`. Cuando las defines, crean esquemas desechables y no borran
+datos de negocio. El flujo de CI (`.github/workflows/ci.yml`) ejecuta vet, tests,
+typecheck y lint en cada push y pull request.
+
+El esquema SQLite antiguo quedó archivado en [docs/legacy](docs/legacy/README.md):
+la fuente de verdad es PostgreSQL y las migraciones en Go.

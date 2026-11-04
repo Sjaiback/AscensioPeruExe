@@ -169,7 +169,12 @@ func registerRoutes(mux *http.ServeMux, app *handlers.App, cfg *config.Config) {
 	mux.HandleFunc("OPTIONS /api/v1/admin/products/{slug}", wrap(app.HandleUnpublishProduct))
 
 	staticDir := cfg.StaticDir
-	mux.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(staticDir, "assets")))))
+	assets := http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(staticDir, "assets"))))
+	// Los assets nunca deben poder interpretarse como documentos activos.
+	mux.Handle("GET /assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		assets.ServeHTTP(w, r)
+	}))
 
 	// legacy index.php alias
 	mux.HandleFunc("GET /index.php", func(w http.ResponseWriter, r *http.Request) {

@@ -28,6 +28,8 @@ func nav(active string) []NavItem {
 		{URL: "/trabajadores", Icon: "bi-people", Label: "Equipo", Section: "Administración"},
 		{URL: "/roles", Icon: "bi-person-badge", Label: "Cargos y funciones", Section: "Administración"},
 		{URL: "/incidentes", Icon: "bi-flag", Label: "Incidentes", Section: "Administración"},
+		{URL: "/usuarios", Icon: "bi-person-gear", Label: "Usuarios y accesos", Section: "Administración"},
+		{URL: "/auditoria", Icon: "bi-clipboard-check", Label: "Auditoría", Section: "Administración"},
 	}
 	if active == "/pedidos?canal=WEB" {
 		active = "/?area=web"
@@ -35,6 +37,11 @@ func nav(active string) []NavItem {
 	if active == "" {
 		active = "/"
 	}
+	return decorateNav(items, active)
+}
+
+// decorateNav marca el inicio de cada sección y el grupo abierto.
+func decorateNav(items []NavItem, active string) []NavItem {
 	lastSection := ""
 	sectionIndex := -1
 	for i := range items {
@@ -47,6 +54,29 @@ func nav(active string) []NavItem {
 		lastSection = items[i].Section
 	}
 	return items
+}
+
+// navAllowed indica qué secciones exige el rol. El gate ya bloquea las rutas;
+// esto solo evita mostrar accesos que terminarían en 403.
+func navAllowed(role, url string) bool {
+	if role == "admin" {
+		return true
+	}
+	return url != "/usuarios" && url != "/auditoria"
+}
+
+// filterNav aplica la visibilidad del rol y renumera las secciones restantes.
+func filterNav(items []NavItem, role, active string) []NavItem {
+	if role == "admin" || len(items) == 0 {
+		return items
+	}
+	visible := make([]NavItem, 0, len(items))
+	for _, item := range items {
+		if navAllowed(role, item.URL) {
+			visible = append(visible, item)
+		}
+	}
+	return decorateNav(visible, active)
 }
 
 func sectionForActive(items []NavItem, active string) string {

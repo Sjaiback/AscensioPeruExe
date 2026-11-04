@@ -27,6 +27,12 @@ var soaPorts = map[string]string{
 func validSOAService(name string) bool { _, ok := soaPorts[name]; return ok && name != "comercio" }
 
 func soaOwner(path string) string {
+	if path == "/api/erp/voice" {
+		return "portal"
+	}
+	if path == "/api/erp/chat" {
+		return "portal"
+	}
 	if strings.HasPrefix(path, "/api/soa/v1/") {
 		name := strings.Split(strings.TrimPrefix(path, "/api/soa/v1/"), "/")[0]
 		if validSOAService(name) {
@@ -50,6 +56,8 @@ func soaOwner(path string) string {
 		return "pagos"
 	case "trabajadores", "roles", "incidentes":
 		return "personal"
+	case "login", "logout", "cuenta", "usuarios", "auditoria":
+		return "portal"
 	case "assets":
 		if path == "/assets/composition-editor.js" {
 			return "catalogo"
@@ -115,6 +123,13 @@ func newSOABus(token string, targets map[string]*url.URL) http.Handler {
 				pr.Out.Host = pr.In.Host
 				pr.SetXForwarded()
 				pr.Out.Header.Del("X-SOA-Token")
+				pr.Out.Header.Del("X-ERP-User")
+				pr.Out.Header.Del("X-ERP-Role")
+				if session, ok := erpSessionFromContext(pr.In.Context()); ok {
+					// Identidad ya validada por el portero: los servicios la usan para auditar.
+					pr.Out.Header.Set("X-ERP-User", session.User)
+					pr.Out.Header.Set("X-ERP-Role", session.Role)
+				}
 				if service != "comercio" {
 					pr.Out.Header.Set("X-SOA-Token", token)
 				}
@@ -233,7 +248,7 @@ func runSOABus() error {
 		port = "5000"
 	}
 	log.Printf("ESB HTTP local en 127.0.0.1:%s; base legacy compartida", port)
-	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: soaBusSecurity(newSOABus(token, targets)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 35 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: erpAuthGate(soaBusSecurity(newSOABus(token, targets))), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 35 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
 	return server.ListenAndServe()
 }
 

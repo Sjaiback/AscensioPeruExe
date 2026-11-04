@@ -87,7 +87,12 @@ export function LoginModal({
   const [docLoading, setDocLoading] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).has('social_error')
+      ? 'No pudimos completar el acceso social. Vuelve a intentarlo o usa tu correo y contraseña.'
+      : '';
+  });
   const [token, setToken] = useState('');
   const locale = useLocale();
   const termsHref = termsUrl ?? `/${locale}/terminos`;
@@ -95,7 +100,6 @@ export function LoginModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    if(new URLSearchParams(window.location.search).has('social_error')) setError('No pudimos completar el acceso social. Vuelve a intentarlo o usa tu correo y contraseña.');
     let active = true;
     fetch(backendBrowserURL('/session'), {credentials: 'include'})
       .then(response => response.json())

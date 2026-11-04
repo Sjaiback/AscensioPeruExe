@@ -1,4 +1,4 @@
-param([switch]$Restart)
+param([switch]$Restart,[switch]$ResetAdmin)
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskRuntime=Join-Path $taskRoot '.local-runtime\soa'
@@ -8,14 +8,29 @@ Get-Content -LiteralPath (Join-Path $taskRoot 'Backend-Ascencio\.env') | ForEach
  if($_ -match '^([A-Z_]+)=(.*)$'){$taskValues[$matches[1]]=$matches[2].Trim().Trim('"').Trim("'")}
 }
 if(-not $taskValues.CRM_DATABASE_URL){throw 'Falta CRM_DATABASE_URL en la configuración privada.'}
+if(-not $taskValues.SESSION_SECRET -or $taskValues.SESSION_SECRET.Length -lt 32){throw 'Falta SESSION_SECRET (mínimo 32 caracteres) en Backend-Ascencio/.env.'}
 $taskTokenPath=Join-Path $taskRuntime 'internal-token.txt'
 if(-not(Test-Path -LiteralPath $taskTokenPath)){
  $taskBytes=New-Object byte[] 32
- [Security.Cryptography.RandomNumberGenerator]::Fill($taskBytes)
+ $taskRng=[Security.Cryptography.RandomNumberGenerator]::Create()
+ $taskRng.GetBytes($taskBytes);$taskRng.Dispose()
  [IO.File]::WriteAllText($taskTokenPath,[Convert]::ToBase64String($taskBytes))
 }
 $taskToken=[IO.File]::ReadAllText($taskTokenPath).Trim()
 if($taskToken.Length -lt 32){throw 'Token SOA local inválido.'}
+# Credenciales del administrador para el entorno local: se crean una sola vez y
+# se reutilizan para no romper la sesión guardada ni imprimir secretos nuevos.
+$taskAdminPath=Join-Path $taskRuntime 'erp-admin-password.txt'
+$taskAdminCreated=$false
+if(-not(Test-Path -LiteralPath $taskAdminPath)){
+ $taskAdminBytes=New-Object byte[] 12
+ $taskAdminRng=[Security.Cryptography.RandomNumberGenerator]::Create()
+ $taskAdminRng.GetBytes($taskAdminBytes);$taskAdminRng.Dispose()
+ [IO.File]::WriteAllText($taskAdminPath,[Convert]::ToBase64String($taskAdminBytes).TrimEnd('=').Replace('+','-').Replace('/','_'))
+ $taskAdminCreated=$true
+}
+$taskAdminPassword=[IO.File]::ReadAllText($taskAdminPath).Trim()
+if($taskAdminPassword.Length -lt 10){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 $taskServices=[ordered]@{portal=5100;crm=5101;catalogo=5102;inventario=5103;compras=5104;pedidos=5105;pagos=5106;personal=5107}
 function Get-TaskListener($taskPort){@(Get-NetTCPConnection -State Listen -LocalPort $taskPort -ErrorAction SilentlyContinue)}
 function Assert-TaskOwned($taskPort){
@@ -27,13 +42,21 @@ function Assert-TaskOwned($taskPort){
   }
  }
 }
-function Wait-TaskURL($taskUrl,$taskHeaders=@{}){
- $taskDeadline=[DateTime]::UtcNow.AddSeconds(40)
+function Wait-TaskURL($taskUrl,$taskHeaders=@{},$taskTimeoutSeconds=40){
+ $taskDeadline=[DateTime]::UtcNow.AddSeconds($taskTimeoutSeconds)
  do{
   try{$taskResponse=Invoke-WebRequest -Uri $taskUrl -Headers $taskHeaders -UseBasicParsing -TimeoutSec 4;if($taskResponse.StatusCode -eq 200){return}}catch{}
   Start-Sleep -Milliseconds 400
  }while([DateTime]::UtcNow -lt $taskDeadline)
  throw "No respondió $taskUrl. Revisa .local-runtime/soa."
+}
+# En Windows el puerto tarda en liberarse tras Stop-Process. Si se arranca el
+# reemplazo demasiado pronto, el nuevo proceso muere por "address in use" y el
+# health check termina respondiendo por el proceso viejo.
+function Wait-TaskPortFree($taskPort,$taskTimeoutSeconds=10){
+ $taskDeadline=[DateTime]::UtcNow.AddSeconds($taskTimeoutSeconds)
+ while((Get-TaskListener $taskPort).Count -and [DateTime]::UtcNow -lt $taskDeadline){Start-Sleep -Milliseconds 200}
+ if((Get-TaskListener $taskPort).Count){throw "El puerto $taskPort no se liberó. Revisa qué proceso lo está usando."}
 }
 foreach($taskPort in @($taskServices.Values)+@(5000,3000)){Assert-TaskOwned $taskPort}
 if((Get-TaskListener 5000).Count -and -not $Restart){
@@ -48,8 +71,9 @@ Push-Location (Join-Path $taskRoot 'Backend-Trazabilidad')
 try{& $taskGo test ./...;if($LASTEXITCODE -ne 0){throw 'Pruebas ERP fallaron'};& $taskGo build -o $taskBinary .;if($LASTEXITCODE -ne 0){throw 'Compilación SOA falló'}}finally{Pop-Location}
 if($Restart){
  foreach($taskPort in $taskServices.Values){foreach($taskListener in (Get-TaskListener $taskPort)){Stop-Process -Id $taskListener.OwningProcess}}
+ foreach($taskPort in $taskServices.Values){Wait-TaskPortFree $taskPort}
 }elseif(@($taskServices.Values | Where-Object {(Get-TaskListener $_).Count}).Count){throw 'Hay servicios SOA parciales; usa -Restart para reemplazar solo los procesos de este proyecto.'}
-$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL')
+$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','PIPER_BIN','PIPER_MODEL','EDGE_TTS_BIN','EDGE_TTS_VOICE','GEMINI_API_KEY','GEMINI_MODEL')
 $taskPrevious=@{};foreach($taskKey in $taskKeys){$taskPrevious[$taskKey]=[Environment]::GetEnvironmentVariable($taskKey)}
 $taskStarted=@()
 function Start-TaskProcess($taskName,$taskFile,$taskDir,$taskArgs=@()){
@@ -66,6 +90,7 @@ try{
    Assert-TaskOwned 8080
    Stop-Process -Id $taskListener.OwningProcess
   }
+  Wait-TaskPortFree 8080
  }
  if(-not(Get-TaskListener 8080).Count){
   $taskCommerce=Join-Path $taskRuntime 'commerce.exe'
@@ -80,6 +105,15 @@ try{
  $env:SOA_ESB_URL='http://127.0.0.1:5000'
  $env:ELECTRONICA_PUBLISH_URL='http://127.0.0.1:5000/api/v1/admin/products'
  $env:ELECTRONICA_PUBLISH_TOKEN=$taskValues.PUBLISH_TOKEN
+ $env:SESSION_SECRET=$taskValues.SESSION_SECRET
+ $env:ERP_ADMIN_USER='admin';$env:ERP_ADMIN_PASSWORD=$taskAdminPassword
+ if($ResetAdmin){$env:ERP_RESET_ADMIN='true'}else{$env:ERP_RESET_ADMIN=$null}
+ $env:PIPER_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\piper.exe'
+ $env:PIPER_MODEL=Join-Path $taskRoot '.local-runtime\piper\es_MX-ald-medium.onnx'
+ $env:EDGE_TTS_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\edge-tts.exe'
+ $env:EDGE_TTS_VOICE='es-MX-JorgeNeural'
+ $env:GEMINI_API_KEY=$taskValues.GEMINI_API_KEY
+ $env:GEMINI_MODEL='gemini-3.5-flash-lite'
  foreach($taskName in $taskServices.Keys){
   $env:SOA_SERVICE=$taskName;$env:PORT=[string]$taskServices[$taskName]
   $taskStarted+=Start-TaskProcess $taskName $taskBinary (Join-Path $taskRoot 'Backend-Trazabilidad')
@@ -87,25 +121,34 @@ try{
  }
  # Replace the monolithic ERP listener only after all domain processes are healthy.
  foreach($taskListener in (Get-TaskListener 5000)){Assert-TaskOwned 5000;Stop-Process -Id $taskListener.OwningProcess}
+ Wait-TaskPortFree 5000
  $env:SOA_SERVICE='esb';$env:PORT='5000';$env:DATABASE_URL=$null
  $taskStarted+=Start-TaskProcess 'esb' $taskBinary (Join-Path $taskRoot 'Backend-Trazabilidad')
  Wait-TaskURL 'http://127.0.0.1:5000/soa/health'
  # A previously running Next server may still target commerce directly.
  # Restart this project's frontend so its rewrites always use the ESB.
  foreach($taskListener in (Get-TaskListener 3000)){Assert-TaskOwned 3000;Stop-Process -Id $taskListener.OwningProcess}
+ Wait-TaskPortFree 3000
  $env:BACKEND_INTERNAL_URL='http://127.0.0.1:5000';$env:NEXT_PUBLIC_BACKEND_URL='http://localhost:5000'
  # The storefront only needs the bus address, never backend database/M2M secrets.
  $env:DATABASE_URL=$null;$env:SOA_INTERNAL_TOKEN=$null;$env:SOA_SERVICE=$null
  $env:ELECTRONICA_PUBLISH_TOKEN=$null;$env:ELECTRONICA_PUBLISH_URL=$null
+ $env:SESSION_SECRET=$null;$env:ERP_ADMIN_USER=$null;$env:ERP_ADMIN_PASSWORD=$null
  if(-not(Get-TaskListener 3000).Count){
   $taskNode=(Get-Command node -ErrorAction Stop).Source
   $taskStarted+=Start-TaskProcess 'frontend' $taskNode (Join-Path $taskRoot 'Frontend') @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--hostname','127.0.0.1','--port','3000')
  }
- Wait-TaskURL 'http://127.0.0.1:3000/es'
+ Wait-TaskURL 'http://127.0.0.1:3000/es' @{} 90
+ foreach($taskProc in $taskStarted){if($taskProc.HasExited){throw 'Un servicio terminó durante el arranque. Revisa .local-runtime/soa.'}}
 }catch{
  Write-Warning 'Arranque SOA incompleto. Se conservan los procesos iniciados para diagnóstico; no se modificaron datos de negocio.'
  throw
 }finally{foreach($taskKey in $taskKeys){[Environment]::SetEnvironmentVariable($taskKey,$taskPrevious[$taskKey])}}
 Write-Output 'SOA local: ERP/ESB http://localhost:5000 · Web http://localhost:3000/es'
 Write-Output 'Estado http://localhost:5000/soa/health · Contratos http://localhost:5000/soa/openapi.json'
+if($taskAdminCreated -or $ResetAdmin){
+ Write-Output "ERP acceso: usuario admin · contraseña $taskAdminPassword (guardada en .local-runtime\soa\erp-admin-password.txt)"
+}else{
+ Write-Output 'ERP acceso: usuario admin · contraseña en .local-runtime\soa\erp-admin-password.txt (o la que hayas definido en el ERP)'
+}
 Write-Output 'Separación por procesos; base ERP compartida temporalmente. El ESB no tiene conexión de base de datos.'

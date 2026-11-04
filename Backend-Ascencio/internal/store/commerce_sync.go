@@ -14,11 +14,13 @@ import (
 const commerceQueueDDL = `
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_checkout_key_unique ON orders(checkout_key) WHERE checkout_key IS NOT NULL;
-CREATE TABLE IF NOT EXISTS crm_order_outbox(order_id BIGINT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,version BIGINT NOT NULL DEFAULT 1,attempts INT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS crm_order_outbox(order_id BIGINT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,version BIGINT NOT NULL DEFAULT 1,attempts INT NOT NULL DEFAULT 0,updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),last_error TEXT NOT NULL DEFAULT '',next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE crm_order_outbox ADD COLUMN IF NOT EXISTS last_error TEXT NOT NULL DEFAULT '';
+ALTER TABLE crm_order_outbox ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE OR REPLACE FUNCTION queue_crm_order() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE oid BIGINT; BEGIN
  IF TG_TABLE_NAME='orders' THEN oid=NEW.id; ELSE oid=NEW.order_id; END IF;
- INSERT INTO crm_order_outbox(order_id) VALUES(oid) ON CONFLICT(order_id) DO UPDATE SET version=crm_order_outbox.version+1,attempts=0,updated_at=now(); RETURN NEW;
+ INSERT INTO crm_order_outbox(order_id) VALUES(oid) ON CONFLICT(order_id) DO UPDATE SET version=crm_order_outbox.version+1,attempts=0,last_error='',next_attempt_at=now(),updated_at=now(); RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS orders_crm_queue ON orders;
 CREATE TRIGGER orders_crm_queue AFTER INSERT OR UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION queue_crm_order();
@@ -198,7 +200,7 @@ type webOrder struct {
 }
 
 func (s *Store) flushOrders(ctx context.Context) error {
-	rows, err := s.Pool.Query(ctx, `SELECT order_id,version FROM crm_order_outbox ORDER BY updated_at LIMIT 50`)
+	rows, err := s.Pool.Query(ctx, `SELECT order_id,version FROM crm_order_outbox WHERE next_attempt_at<=now() ORDER BY next_attempt_at LIMIT 50`)
 	if err != nil {
 		return err
 	}
@@ -219,7 +221,14 @@ func (s *Store) flushOrders(ctx context.Context) error {
 	var firstErr error
 	for _, i := range items {
 		if err = s.syncOrder(ctx, i.id); err != nil {
-			s.Pool.Exec(ctx, `UPDATE crm_order_outbox SET attempts=attempts+1,updated_at=now() WHERE order_id=$1`, i.id)
+			// Backoff exponencial: un pedido con datos inconsistentes no debe martillar la
+			// base cada 5 s ni bloquear al resto de la cola.
+			s.Pool.Exec(ctx, `UPDATE crm_order_outbox
+				SET attempts=attempts+1,
+				    last_error=$2,
+				    updated_at=now(),
+				    next_attempt_at=now() + make_interval(secs => LEAST(300, 5 * power(2, LEAST(attempts, 6))))
+				WHERE order_id=$1`, i.id, err.Error())
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -308,13 +317,15 @@ func (s *Store) syncOrder(ctx context.Context, id int64) error {
 		return err
 	}
 	// Lines are immutable after checkout; retries must not erase reservations or production edits.
+	// ON CONFLICT keeps the bridge idempotent when the ERP already holds a line from an earlier
+	// attempt (e.g. pedidos/pedido_detalle exist but the web_pedidos mirror row does not).
 	if previousWeb == "" {
 		for n, l := range lines {
 			var code string
 			if err = tx.QueryRow(ctx, `SELECT codigo_producto FROM web_catalogo_snapshot WHERE slug=$1`, l.slug).Scan(&code); err != nil {
 				return fmt.Errorf("product link missing: %w", err)
 			}
-			if _, err = tx.Exec(ctx, `INSERT INTO pedido_detalle(codigo_pedido,item,codigo_producto,descripcion,cantidad,unidad_codigo,precio_unitario) VALUES($1,$2,$3,$4,$5,'UNIDAD',$6)`, o.code, n+1, code, l.name, l.quantity, l.price); err != nil {
+			if _, err = tx.Exec(ctx, `INSERT INTO pedido_detalle(codigo_pedido,item,codigo_producto,descripcion,cantidad,unidad_codigo,precio_unitario) VALUES($1,$2,$3,$4,$5,'UNIDAD',$6) ON CONFLICT (codigo_pedido,item) DO NOTHING`, o.code, n+1, code, l.name, l.quantity, l.price); err != nil {
 				return err
 			}
 		}

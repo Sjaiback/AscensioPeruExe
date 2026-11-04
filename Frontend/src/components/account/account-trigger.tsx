@@ -23,7 +23,7 @@ function shortName(name?: string) {
 export function AccountTrigger() {
   const t = useTranslations('Navigation');
   const [session,setSession] = useState<Session|null>(null);
-  const [modalOpen,setModalOpen] = useState(false);
+  const [modalOpen,setModalOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('social_error'));
 
   useEffect(() => {
     let active = true;
@@ -32,11 +32,13 @@ export function AccountTrigger() {
   }, []);
 
   useEffect(() => {
-    if (window.location.hash === '#_=_') {
-      const url = window.location.pathname + window.location.search;
-      history.replaceState(null, '', url);
+    const url = new URL(window.location.href);
+    if (url.hash === '#_=_') url.hash = '';
+    if (url.searchParams.has('social_error')) url.searchParams.delete('social_error');
+    const clean = url.pathname + url.search + url.hash;
+    if (clean !== window.location.pathname + window.location.search + window.location.hash) {
+      history.replaceState(null, '', clean);
     }
-    if(new URLSearchParams(window.location.search).has('social_error')) setModalOpen(true);
   }, []);
 
   async function logout() {

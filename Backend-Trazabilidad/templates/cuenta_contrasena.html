@@ -1,0 +1,31 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
+  <h4 class="mb-0">Mi cuenta</h4>
+  <a class="btn btn-outline-secondary" href="/">Volver al inicio</a>
+</div>
+<div class="card">
+  <div class="card-header"><i class="bi bi-shield-lock" aria-hidden="true"></i> Contraseña de acceso</div>
+  <div class="card-body">
+    {{ if .Error }}<div class="alert alert-danger" role="alert">{{ .Error }}</div>{{ end }}
+    <p class="text-muted">Usuario: <strong>{{ .Usuario }}</strong> · Rol: {{ .Rol }}. Mínimo 10 caracteres.</p>
+    <form method="post" action="/cuenta/contrasena" class="row g-3">
+      <div class="col-md-4">
+        <label for="actual" class="form-label">Contraseña actual</label>
+        <input id="actual" name="actual" type="password" class="form-control" autocomplete="current-password" required>
+      </div>
+      <div class="col-md-4">
+        <label for="nueva" class="form-label">Nueva contraseña</label>
+        <input id="nueva" name="nueva" type="password" class="form-control" autocomplete="new-password" minlength="10" required>
+      </div>
+      <div class="col-md-4">
+        <label for="confirmar" class="form-label">Repetir la nueva</label>
+        <input id="confirmar" name="confirmar" type="password" class="form-control" autocomplete="new-password" minlength="10" required>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Actualizar contraseña</button>
+        <a class="btn btn-outline-secondary" href="/">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{ end }}

@@ -11,6 +11,9 @@ import (
 
 func main() {
 	service := os.Getenv("SOA_SERVICE")
+	if err := requireERPConfig(); err != nil {
+		log.Fatal(err)
+	}
 	if service == "esb" {
 		if err := runSOABus(); err != nil {
 			log.Fatal(err)
@@ -59,6 +62,12 @@ func main() {
 		if err := app.migrate(); err != nil {
 			log.Fatal("error migrando esquema: ", err)
 		}
+		if err := app.migrateERPAuth(); err != nil {
+			log.Fatal("error preparando el acceso del ERP: ", err)
+		}
+		if err := app.bootstrapERPAdmin(); err != nil {
+			log.Fatal("error creando el administrador del ERP: ", err)
+		}
 	}
 	if err := app.migrateSOAReceipts(service); err != nil {
 		log.Fatal("error preparando contratos de recepción: ", err)
@@ -73,6 +82,24 @@ func main() {
 		go app.runSOAReceiptWorker()
 	}
 	mux.HandleFunc("GET /assets/composition-editor.js", serveCompositionEditor)
+	mux.HandleFunc("POST /api/erp/voice", app.hERPVoice)
+	mux.HandleFunc("POST /api/erp/chat", app.hERPChat)
+
+	// ── Acceso ──
+	mux.HandleFunc("GET /login", app.hLoginForm)
+	mux.HandleFunc("POST /login", app.hLoginSubmit)
+	mux.HandleFunc("POST /logout", app.hLogout)
+	mux.HandleFunc("GET /cuenta/contrasena", app.hPasswordForm)
+	mux.HandleFunc("POST /cuenta/contrasena", app.hPasswordSave)
+
+	// ── Usuarios y accesos (solo administración) ──
+	mux.HandleFunc("GET /usuarios", app.hUsuariosList)
+	mux.HandleFunc("POST /usuarios/nuevo", app.hUsuarioNuevo)
+	mux.HandleFunc("POST /usuarios/{usuario}/estado", app.hUsuarioEstado)
+	mux.HandleFunc("POST /usuarios/{usuario}/clave", app.hUsuarioClave)
+
+	// ── Auditoría (solo administración, solo lectura) ──
+	mux.HandleFunc("GET /auditoria", app.hAuditoria)
 
 	// ── Dashboard ──
 	mux.HandleFunc("GET /", app.hDashboard)
@@ -192,7 +219,12 @@ func main() {
 	if service != "" && host != "127.0.0.1" && host != "::1" {
 		log.Fatal("Los servicios SOA internos solo pueden escuchar en loopback")
 	}
-	server := &http.Server{Addr: net.JoinHostPort(host, port), Handler: soaServiceHandler(service, os.Getenv("SOA_INTERNAL_TOKEN"), mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	handler := soaServiceHandler(service, os.Getenv("SOA_INTERNAL_TOKEN"), app.auditMutations(mux))
+	// En modo SOA el portero es el ESB; el monolito se protege a sí mismo.
+	if service == "" {
+		handler = erpAuthGate(handler)
+	}
+	server := &http.Server{Addr: net.JoinHostPort(host, port), Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}

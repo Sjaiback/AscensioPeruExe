@@ -7,7 +7,6 @@
 </div>
 <section class="card mt-4"><div class="card-header">Conexión con la tienda</div><div class="card-body">{{ with .WebResumen }}<div class="erp-stat-strip"><div><span>Prendas activas sincronizadas</span><strong>{{ .productos }}</strong></div><div><span>Pedidos recibidos</span><strong>{{ .pedidos }}</strong></div><div><span>Última sincronización</span><strong class="erp-stat-date">{{ if .ultimo_exito }}{{ dateTf .ultimo_exito }}{{ else }}Sin confirmar{{ end }}</strong></div></div>{{ if not .ultimo_exito }}<p class="mt-3 mb-0 text-secondary">Aún no hay una sincronización confirmada. Comprueba que la API comercial esté en ejecución.</p>{{ end }}{{ else }}<p class="mb-0">No se pudo consultar la conexión con la tienda. Los accesos de esta pantalla siguen disponibles.</p>{{ end }}</div></section>
 {{ else }}
-<header class="erp-heading erp-home-heading"><div><span class="erp-kicker">Tu espacio de trabajo</span><h1>El taller, en orden.</h1><p>Empieza una tarea o entra directamente a la sección que necesitas.</p></div><span class="erp-home-symbol" aria-hidden="true"><i class="bi bi-flower1"></i></span></header>
 <section aria-labelledby="quick-title"><h2 class="erp-section-title" id="quick-title">¿Qué vas a registrar?</h2><div class="erp-quick-grid">
 <a href="/pedidos/nuevo"><i class="bi bi-bag-plus" aria-hidden="true"></i><span>Nuevo pedido</span><i class="bi bi-plus" aria-hidden="true"></i></a>
 <a href="/productos/nuevo"><i class="bi bi-plus-square" aria-hidden="true"></i><span>Nueva prenda</span><i class="bi bi-plus" aria-hidden="true"></i></a>
@@ -20,6 +19,5 @@
 <a class="erp-task" href="/productos"><span class="erp-task-icon"><i class="bi bi-grid" aria-hidden="true"></i></span><h2>Preparar una prenda</h2><p>Completa la ficha, define su composición y publica el producto cuando esté listo.</p><span class="erp-task-link">Ver prendas y fichas <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
 <a class="erp-task" href="/compras"><span class="erp-task-icon erp-task-icon-green"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i></span><h2>Recibir materiales</h2><p>Abre una compra y confirma qué hilos llegaron al taller para ingresarlos al almacén.</p><span class="erp-task-link">Ver compras <i class="bi bi-arrow-right" aria-hidden="true"></i></span></a>
 </div></section>
-<section class="erp-workflow" aria-labelledby="workflow-title"><div><span class="erp-kicker">Si estás empezando</span><h2 id="workflow-title">De los materiales a la venta</h2><p>Cada paso tiene su lugar dentro del taller.</p></div><ol><li><a href="/compras/nuevo">Registrar compra</a><span>Lo que encargas</span></li><li><a href="/compras">Recibir materiales</a><span>Lo que llega al almacén</span></li><li><a href="/productos">Definir la prenda</a><span>Su ficha y composición</span></li><li><a href="/pedidos">Gestionar la venta</a><span>El pedido y la entrega</span></li></ol></section>
 {{ end }}
 {{ end }}

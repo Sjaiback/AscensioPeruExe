@@ -130,6 +130,26 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 	if stock != 1 {
 		t.Fatalf("Reservation failed: %d", stock)
 	}
+	// Regression: an ERP order that still holds its lines but lost the web_pedidos mirror
+	// must re-sync instead of failing forever on pedido_detalle_pkey.
+	if _, err = crm.Exec(ctx, `DELETE FROM web_pedidos WHERE web_order_id=$1`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = shop.Exec(ctx, `INSERT INTO crm_order_outbox(order_id) VALUES($1) ON CONFLICT DO NOTHING`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SyncCommerce(ctx); err != nil {
+		t.Fatalf("retry with a pre-existing order line must be idempotent: %v", err)
+	}
+	crm.QueryRow(ctx, `SELECT count(*) FROM pedido_detalle`).Scan(&count)
+	if count != 1 {
+		t.Fatalf("Retry duplicated lines: %d", count)
+	}
+	var outbox int
+	shop.QueryRow(ctx, `SELECT count(*) FROM crm_order_outbox WHERE order_id=$1`, order.ID).Scan(&outbox)
+	if outbox != 0 {
+		t.Fatalf("Converged order stayed in the outbox: %d", outbox)
+	}
 	_, err = crm.Exec(ctx, `UPDATE pedidos SET estado='CONFIRMADO'`)
 	if err != nil {
 		t.Fatal(err)

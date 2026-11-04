@@ -1,0 +1,86 @@
+{{ define "content" }}
+<div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
+  <div><h4 class="mb-0">Usuarios y accesos</h4><p>Solo el administrador puede crear cuentas, cambiar roles y restablecer contraseñas.</p></div>
+</div>
+
+{{ if .FormError }}<div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ .FormError }}</div>{{ end }}
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-person-plus" aria-hidden="true"></i> Nueva cuenta</div>
+  <div class="card-body">
+    <form method="post" action="/usuarios/nuevo" class="row g-3">
+      <div class="col-md-3">
+        <label for="nuevo-usuario" class="form-label">Usuario</label>
+        <input id="nuevo-usuario" name="usuario" class="form-control" pattern="[a-z0-9._-]{3,32}" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <div class="form-text">Minúsculas, números, punto, guion o guion bajo.</div>
+      </div>
+      <div class="col-md-3">
+        <label for="nuevo-nombre" class="form-label">Nombre de la persona</label>
+        <input id="nuevo-nombre" name="nombre" class="form-control" maxlength="120" autocomplete="off" required>
+      </div>
+      <div class="col-md-2">
+        <label for="nuevo-rol" class="form-label">Rol</label>
+        <select id="nuevo-rol" name="rol" class="form-select" required>
+          {{ range $role, $label := .Roles }}<option value="{{ $role }}" {{ if eq $role "operador" }}selected{{ end }}>{{ $label }}</option>{{ end }}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="nuevo-clave" class="form-label">Contraseña inicial</label>
+        <input id="nuevo-clave" name="contrasena" type="password" class="form-control" minlength="10" autocomplete="new-password" required>
+      </div>
+      <div class="col-md-2 d-flex align-items-end">
+        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg" aria-hidden="true"></i> Crear</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Creado</th><th class="text-end">Acciones</th></tr></thead>
+      <tbody>
+      {{ range .Usuarios }}
+        <tr>
+          <td class="font-monospace">{{ .usuario }}</td>
+          <td>{{ .nombre }}</td>
+          <td>{{ .rol }}</td>
+          <td>{{ if .activo }}<span class="badge text-bg-success">Activo</span>{{ else }}<span class="badge text-bg-secondary">Inactivo</span>{{ end }}</td>
+          <td>{{ .creado }}</td>
+          <td class="text-end">
+          {{ if eq .usuario $.Current }}
+            <a class="btn btn-sm btn-outline-secondary" href="/cuenta/contrasena"><i class="bi bi-key" aria-hidden="true"></i> Mi contraseña</a>
+          {{ else }}
+            <form method="post" action="/usuarios/{{ .usuario }}/estado" class="d-inline">
+              <button class="btn btn-sm {{ if .activo }}btn-outline-danger{{ else }}btn-outline-success{{ end }}" type="submit">{{ if .activo }}Desactivar{{ else }}Activar{{ end }}</button>
+            </form>
+            <details class="d-inline-block text-start ms-1">
+              <summary class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-lock" aria-hidden="true"></i> Contraseña</summary>
+              <form method="post" action="/usuarios/{{ .usuario }}/clave" class="mt-2 d-flex gap-2">
+                <label class="visually-hidden" for="clave-{{ .usuario }}">Nueva contraseña para {{ .usuario }}</label>
+                <input id="clave-{{ .usuario }}" name="contrasena" type="password" class="form-control form-control-sm" minlength="10" autocomplete="new-password" placeholder="Mínimo 10 caracteres" required>
+                <button class="btn btn-sm btn-outline-primary" type="submit">Guardar</button>
+              </form>
+            </details>
+          {{ end }}
+          </td>
+        </tr>
+      {{ else }}
+        <tr><td colspan="6" class="text-center text-muted py-4">No hay usuarios registrados.</td></tr>
+      {{ end }}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header"><i class="bi bi-info-circle" aria-hidden="true"></i> Qué puede hacer cada rol</div>
+  <div class="card-body">
+    <ul class="mb-0">
+      <li><strong>Administrador:</strong> todo, incluida la gestión de usuarios.</li>
+      <li><strong>Operador:</strong> registra y modifica pedidos, compras, prendas y pagos.</li>
+      <li><strong>Solo consulta:</strong> puede ver la información, pero no modificarla.</li>
+    </ul>
+  </div>
+</div>
+{{ end }}

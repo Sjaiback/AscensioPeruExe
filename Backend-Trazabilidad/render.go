@@ -44,6 +44,15 @@ func parseTemplates() (*TemplateMap, error) {
 		if !strings.HasSuffix(name, ".html") || name == "base.html" {
 			continue
 		}
+		// El login no comparte el layout con navegación: es una página pública.
+		if name == "login.html" {
+			t, err := template.New("login.html").Funcs(fmap).ParseFS(templatesFS, "templates/login.html")
+			if err != nil {
+				return nil, fmt.Errorf("parse %s: %w", name, err)
+			}
+			tm.routes["login"] = t
+			continue
+		}
 		tplName := strings.TrimSuffix(name, ".html")
 		t, err := template.New("base.html").Funcs(fmap).ParseFS(templatesFS,
 			"templates/base.html", "templates/"+name)
@@ -66,6 +75,13 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, name string, data m
 		data = map[string]any{}
 	}
 	data["Page"] = erpPageForRequest(r)
+	role := ""
+	if s, ok := erpSessionFromRequest(r); ok {
+		data["Usuario"] = s.Name
+		data["UsuarioCuenta"] = s.User
+		data["Rol"] = erpRoleLabel(s.Role)
+		role = s.Role
+	}
 	area, hasArea := dashboardAreaForPath(r.URL.Path)
 	if r.URL.Path == "/" {
 		area, hasArea = dashboardAreaByKey(r.URL.Query().Get("area"))
@@ -76,6 +92,10 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, name string, data m
 	}
 	if hasArea {
 		data["CurrentArea"] = area
+	}
+	if items, ok := data["Nav"].([]NavItem); ok {
+		active, _ := data["Active"].(string)
+		data["Nav"] = filterNav(items, role, active)
 	}
 	msg, kind := takeFlash(r, w)
 	if msg != "" {
@@ -88,6 +108,22 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, name string, data m
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
+	buf.WriteTo(w)
+}
+
+// renderStandalone ejecuta una plantilla que no usa base.html (por ejemplo el login).
+func (a *App) renderStandalone(w http.ResponseWriter, name string, data map[string]any) {
+	t, ok := a.tpl.routes[name]
+	if !ok {
+		http.Error(w, "Plantilla no encontrada: "+name, http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, name+".html", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	buf.WriteTo(w)
 }
 

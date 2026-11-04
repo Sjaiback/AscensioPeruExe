@@ -40,6 +40,9 @@ func erpPageForRequest(r *http.Request) erpPage {
 		"trabajadores":    {"Equipo", "Personas del taller, sus cargos y permisos laborales.", "/trabajadores"},
 		"roles":           {"Cargos y funciones", "Organiza las responsabilidades de tu equipo.", "/roles"},
 		"incidentes":      {"Incidentes", "Registra lo ocurrido y las acciones para resolverlo.", "/incidentes"},
+		"usuarios":        {"Usuarios y accesos", "Crea cuentas, define su rol y restablece contraseñas.", "/usuarios"},
+		"auditoria":       {"Auditoría", "Revisa quién entró y qué acciones se registraron.", "/auditoria"},
+		"cuenta":          {"Mi cuenta", "Cambia la contraseña con la que entras al taller.", "/cuenta/contrasena"},
 	}
 	first := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")[0]
 	if page, ok := pages[first]; ok {
