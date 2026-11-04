@@ -1,4 +1,4 @@
-param([switch]$Restart,[switch]$ResetAdmin,[switch]$Sandbox)
+param([switch]$Restart,[switch]$ResetAdmin,[switch]$Secure,[switch]$Sandbox)
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskRuntime=Join-Path $taskRoot '.local-runtime\soa'
@@ -18,8 +18,8 @@ if(-not(Test-Path -LiteralPath $taskTokenPath)){
 }
 $taskToken=[IO.File]::ReadAllText($taskTokenPath).Trim()
 if($taskToken.Length -lt 32){throw 'Token SOA local inválido.'}
-# Credenciales del administrador para el entorno local: se crean una sola vez y
-# se reutilizan para no romper la sesión guardada ni imprimir secretos nuevos.
+# Credenciales del administrador para el entorno local. Por defecto se usa
+# admin/admin para pruebas; -Secure genera y conserva una contraseña fuerte.
 $taskAdminPath=Join-Path $taskRuntime 'erp-admin-password.txt'
 function New-TaskAdminPassword {
  $taskBytes=New-Object byte[] 12
@@ -28,35 +28,64 @@ function New-TaskAdminPassword {
  return [Convert]::ToBase64String($taskBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 }
 $taskAdminCreated=$false
-if(-not(Test-Path -LiteralPath $taskAdminPath)){
- [IO.File]::WriteAllText($taskAdminPath,(New-TaskAdminPassword))
- $taskAdminCreated=$true
-}
-$taskAdminPassword=[IO.File]::ReadAllText($taskAdminPath).Trim()
-if($Sandbox){
- # Sandbox: credencial fija admin/admin. Solo para un equipo aislado; el
- # servidor sigue atado a 127.0.0.1 y el modo se pide explícitamente.
+$taskSandbox=-not $Secure
+if($taskSandbox){
+ # Modo local por defecto: credencial fija admin/admin. Solo tiene sentido con
+ # el servidor atado a 127.0.0.1, como hace este script.
  [IO.File]::WriteAllText($taskAdminPath,'admin')
  $taskAdminPassword='admin'
  $ResetAdmin=$true
  $taskAdminCreated=$true
-}elseif($taskAdminPassword -eq 'admin'){
- # Al salir del sandbox se genera una clave fuerte y se reemplaza el hash.
- $taskAdminPassword=New-TaskAdminPassword
- [IO.File]::WriteAllText($taskAdminPath,$taskAdminPassword)
- $ResetAdmin=$true
- $taskAdminCreated=$true
+}else{
+ if(-not(Test-Path -LiteralPath $taskAdminPath)){
+  [IO.File]::WriteAllText($taskAdminPath,(New-TaskAdminPassword))
+  $taskAdminCreated=$true
+ }
+ $taskAdminPassword=[IO.File]::ReadAllText($taskAdminPath).Trim()
+ if($taskAdminPassword -eq 'admin'){
+  # Al pasar a -Secure se genera una clave fuerte y se reemplaza el hash.
+  $taskAdminPassword=New-TaskAdminPassword
+  [IO.File]::WriteAllText($taskAdminPath,$taskAdminPassword)
+  $ResetAdmin=$true
+  $taskAdminCreated=$true
+ }
+ if($taskAdminPassword.Length -lt 10){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 }
-if($taskAdminPassword.Length -lt 10 -and $taskAdminPassword -ne 'admin'){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 $taskServices=[ordered]@{portal=5100;crm=5101;catalogo=5102;inventario=5103;compras=5104;pedidos=5105;pagos=5106;personal=5107}
 function Get-TaskListener($taskPort){@(Get-NetTCPConnection -State Listen -LocalPort $taskPort -ErrorAction SilentlyContinue)}
+# Un proceso puede desaparecer entre la consulta del puerto y la del proceso
+# (Next reinicia sus hijos). Se considera propio si vive en el proyecto o si es
+# hijo de un proceso del proyecto.
+function Test-TaskProcessOwned($taskProc){
+ if(-not $taskProc){return $true}
+ if($taskProc.ExecutablePath -and $taskProc.ExecutablePath.StartsWith($taskRoot+'\',[StringComparison]::OrdinalIgnoreCase)){return $true}
+ if($taskProc.CommandLine -and $taskProc.CommandLine.Contains($taskRoot+'\')){return $true}
+ if($taskProc.ParentProcessId){
+  $taskParent=Get-CimInstance Win32_Process -Filter "ProcessId=$($taskProc.ParentProcessId)" -ErrorAction SilentlyContinue
+  if($taskParent){
+   if($taskParent.ExecutablePath -and $taskParent.ExecutablePath.StartsWith($taskRoot+'\',[StringComparison]::OrdinalIgnoreCase)){return $true}
+   if($taskParent.CommandLine -and $taskParent.CommandLine.Contains($taskRoot+'\')){return $true}
+  }
+ }
+ return $false
+}
 function Assert-TaskOwned($taskPort){
  foreach($taskListener in (Get-TaskListener $taskPort)){
-  $taskProc=Get-CimInstance Win32_Process -Filter "ProcessId=$($taskListener.OwningProcess)"
-  $taskOwned=($taskProc.ExecutablePath -and $taskProc.ExecutablePath.StartsWith($taskRoot+'\',[StringComparison]::OrdinalIgnoreCase)) -or ($taskProc.CommandLine -and $taskProc.CommandLine.Contains($taskRoot+'\Frontend\node_modules\next\'))
-  if(-not $taskOwned){
+  $taskProc=Get-CimInstance Win32_Process -Filter "ProcessId=$($taskListener.OwningProcess)" -ErrorAction SilentlyContinue
+  if(-not(Test-TaskProcessOwned $taskProc)){
    throw "Puerto $taskPort ocupado por un proceso ajeno. No se cerró."
   }
+ }
+}
+# Next deja un proceso padre que relanza al hijo que escucha. Hay que cerrar
+# ambos o el puerto 3000 vuelve a ocuparse al instante.
+function Stop-TaskFrontend {
+ foreach($taskPass in 1..2){
+  foreach($taskProc in (Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue)){
+   if(-not($taskProc.CommandLine -and $taskProc.CommandLine.Contains((Join-Path $taskRoot 'Frontend\node_modules\next')))){continue}
+   Stop-Process -Id $taskProc.ProcessId -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Milliseconds 300
  }
 }
 function Wait-TaskURL($taskUrl,$taskHeaders=@{},$taskTimeoutSeconds=40){
@@ -125,7 +154,7 @@ try{
  $env:SESSION_SECRET=$taskValues.SESSION_SECRET
  $env:ERP_ADMIN_USER='admin';$env:ERP_ADMIN_PASSWORD=$taskAdminPassword
  if($ResetAdmin){$env:ERP_RESET_ADMIN='true'}else{$env:ERP_RESET_ADMIN=$null}
- if($Sandbox){$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD='true'}else{$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD=$null}
+ if($taskSandbox){$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD='true'}else{$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD=$null}
  $env:PIPER_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\piper.exe'
  $env:PIPER_MODEL=Join-Path $taskRoot '.local-runtime\piper\es_MX-ald-medium.onnx'
  $env:EDGE_TTS_BIN=Join-Path $env:APPDATA 'Python\Python312\Scripts\edge-tts.exe'
@@ -145,7 +174,8 @@ try{
  Wait-TaskURL 'http://127.0.0.1:5000/soa/health'
  # A previously running Next server may still target commerce directly.
  # Restart this project's frontend so its rewrites always use the ESB.
- foreach($taskListener in (Get-TaskListener 3000)){Assert-TaskOwned 3000;Stop-Process -Id $taskListener.OwningProcess}
+ foreach($taskListener in (Get-TaskListener 3000)){Assert-TaskOwned 3000}
+ Stop-TaskFrontend
  Wait-TaskPortFree 3000
  $env:BACKEND_INTERNAL_URL='http://127.0.0.1:5000';$env:NEXT_PUBLIC_BACKEND_URL='http://localhost:5000'
  # The storefront only needs the bus address, never backend database/M2M secrets.
@@ -156,7 +186,7 @@ try{
   $taskNode=(Get-Command node -ErrorAction Stop).Source
   $taskStarted+=Start-TaskProcess 'frontend' $taskNode (Join-Path $taskRoot 'Frontend') @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--hostname','127.0.0.1','--port','3000')
  }
- Wait-TaskURL 'http://127.0.0.1:3000/es' @{} 90
+ Wait-TaskURL 'http://127.0.0.1:3000/es' @{} 180
  foreach($taskProc in $taskStarted){if($taskProc.HasExited){throw 'Un servicio terminó durante el arranque. Revisa .local-runtime/soa.'}}
 }catch{
  Write-Warning 'Arranque SOA incompleto. Se conservan los procesos iniciados para diagnóstico; no se modificaron datos de negocio.'
@@ -164,8 +194,8 @@ try{
 }finally{foreach($taskKey in $taskKeys){[Environment]::SetEnvironmentVariable($taskKey,$taskPrevious[$taskKey])}}
 Write-Output 'SOA local: ERP/ESB http://localhost:5000 · Web http://localhost:3000/es'
 Write-Output 'Estado http://localhost:5000/soa/health · Contratos http://localhost:5000/soa/openapi.json'
-if($Sandbox){
- Write-Output 'ERP acceso (SANDBOX): usuario admin · contraseña admin'
+if($taskSandbox){
+ Write-Output 'ERP acceso: usuario admin · contraseña admin (modo local; usa -Secure para una clave fuerte)'
 }elseif($taskAdminCreated -or $ResetAdmin){
  Write-Output "ERP acceso: usuario admin · contraseña $taskAdminPassword (guardada en .local-runtime\soa\erp-admin-password.txt)"
 }else{

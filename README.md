@@ -33,37 +33,33 @@ Necesita PostgreSQL activo, Go, Node.js, las dependencias del frontend instalada
 
 ### Acceso al ERP
 
-El ERP exige sesión. La primera vez el script genera una contraseña aleatoria y la
-guarda en `.local-runtime/soa/erp-admin-password.txt`; también la imprime al
-arrancar. El usuario es `admin` (configurable con `ERP_ADMIN_USER`).
+El ERP exige sesión. En local el arranque deja **`admin` / `admin`** por defecto
+para pruebas. El usuario se puede cambiar con `ERP_ADMIN_USER`.
 
 - `SESSION_SECRET` (en `Backend-Ascencio/.env`, mínimo 32 caracteres) firma la
   cookie de sesión y se comparte con los procesos del ERP. Sin él, el arranque falla.
-- `ERP_ADMIN_PASSWORD` fija la contraseña del administrador. Si se omite y no hay
-  usuarios, se genera una temporal.
+- `ERP_ADMIN_PASSWORD` fija la contraseña del administrador.
 - `ERP_AUTH=off` desactiva la autenticación. Es una salida explícita para demos:
   no la uses fuera de un equipo aislado.
 - Roles: `admin` (todo), `operador` (todo salvo usuarios y auditoría) y `consulta`
   (solo lectura). Se gestionan en `/usuarios`; la actividad queda registrada en
   `/auditoria`.
 
-El arranque no pisa la contraseña de un administrador que ya existe, así que un
-cambio hecho en `/cuenta/contrasena` se conserva. Si la olvidaste, reinicia con
-`./scripts/start-local.ps1 -Restart -ResetAdmin` para volver a la del archivo
-(borra antes el archivo si prefieres generar una nueva).
-
-### Modo sandbox (solo equipo aislado)
-
-Para pruebas rápidas puedes arrancar con credencial fija `admin` / `admin`:
+Si quieres una contraseña fuerte en lugar de `admin`:
 
 ```powershell
-./scripts/start-local.ps1 -Restart -Sandbox
+./scripts/start-local.ps1 -Restart -Secure
 ```
 
-Ese modo escribe `admin` en el archivo de contraseña, recrea el administrador en
-cada arranque y habilita la excepción de contraseña débil. El servidor sigue
-escuchando solo en `127.0.0.1`. Al arrancar sin `-Sandbox` se genera de nuevo
-una contraseña fuerte y se restablece el hash automáticamente.
+Ese modo genera una clave, la imprime solo la primera vez y la guarda en
+`.local-runtime/soa/erp-admin-password.txt`. Los cambios que hagas en
+`/cuenta/contrasena` se conservan. Si la olvidaste, reinicia con
+`-Restart -Secure -ResetAdmin` para volver a la del archivo.
+
+En el modo por defecto (`admin` / `admin`) cada arranque restablece esa misma
+credencial, así que un cambio hecho en el ERP no sobrevive al reinicio. El
+servidor sigue escuchando solo en `127.0.0.1`; no uses este modo fuera de un
+equipo aislado.
 
 Comprueba el stack sin escribir datos:
 
