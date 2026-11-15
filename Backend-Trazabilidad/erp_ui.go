@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"encoding/base64"
 	"html/template"
 	"net/http"
 	"strings"
@@ -12,11 +13,17 @@ import (
 //go:embed static/erp.css
 var erpStyles string
 
+//go:embed static/ascencio-horizontal.png
+var erpLogoPNG []byte
+
 //go:embed static/erp.js
 var erpScript string
 
 func erpCSS() template.CSS { return template.CSS(erpStyles) }
 func erpJS() template.JS   { return template.JS(erpScript) }
+func erpLogo() template.URL {
+	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(erpLogoPNG))
+}
 
 type erpPage struct{ Title, Hint, URL string }
 
@@ -30,10 +37,10 @@ func erpPageForRequest(r *http.Request) erpPage {
 	pages := map[string]erpPage{
 		"pedidos":         {"Pedidos", "Registra una venta, revisa su avance y organiza la entrega.", "/pedidos"},
 		"clientes":        {"Clientes", "Personas y empresas que compran tus prendas.", "/clientes"},
-		"productos":       {"Prendas y fichas", "Define cada prenda: categoría, composición, medidas y fotografía.", "/productos"},
+		"productos":       {"Catálogo de prendas", "Define los modelos y su composición para fabricarlos.", "/productos"},
 		"inventario":      {"Hilos y materiales", "Consulta lo que tienes en almacén. Las compras ingresan al registrar su recepción.", "/inventario"},
-		"stock-productos": {"Prendas para vender", "Unidades terminadas disponibles o reservadas para tus clientes.", "/stock-productos"},
-		"lotes":           {"Lotes de prendas", "Agrupa las prendas terminadas y consulta su origen y ubicación.", "/lotes"},
+		"stock-productos": {"Stock de prendas", "Controla las unidades listas para vender y publicar.", "/stock-productos"},
+		"lotes":           {"Trazabilidad de prendas", "Consulta lotes, origen y recorrido de las prendas.", "/lotes"},
 		"compras":         {"Compras", "Registra lo que compras y confirma los materiales que recibes.", "/compras"},
 		"proveedores":     {"Proveedores", "Contactos y datos de quienes abastecen el taller.", "/proveedores"},
 		"pagos":           {"Pagos", "Registra comprobantes y vincúlalos a pedidos o compras.", "/pagos"},

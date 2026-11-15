@@ -105,7 +105,7 @@ func TestPedidosWebFilterTemplate(t *testing.T) {
 }
 
 func TestERPPageNames(t *testing.T) {
-	for route, want := range map[string]string{"/inventario/HILO": "Hilos y materiales", "/stock-productos": "Prendas para vender", "/productos/nuevo": "Prendas y fichas", "/trabajadores": "Equipo"} {
+	for route, want := range map[string]string{"/inventario/HILO": "Hilos y materiales", "/stock-productos": "Stock de prendas", "/productos/nuevo": "Catálogo de prendas", "/trabajadores": "Trabajadores"} {
 		if got := erpPageForRequest(httptest.NewRequest("GET", route, nil)).Title; got != want {
 			t.Fatalf("%s: %s", route, got)
 		}

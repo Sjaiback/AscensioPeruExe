@@ -24,6 +24,7 @@ func parseTemplates() (*TemplateMap, error) {
 	fmap := template.FuncMap{
 		"erpCSS":   erpCSS,
 		"erpJS":    erpJS,
+		"erpLogo":  erpLogo,
 		"strval":   strVal,
 		"lower":    strings.ToLower,
 		"upper":    strings.ToUpper,
