@@ -1273,3 +1273,6 @@ body:has(.retail-home) .hero-offer{width:min(420px,32vw)}
   .story-chapter .story-legacy-heading span{font-size:1.2rem}
   .story-chapter .story-legacy-heading strong{font-size:2rem}
 }
+
+.product-stock-notice { margin: 8px 0; color: #913e29; font: 600 13px/1.5 var(--font-sans), Arial, sans-serif; }
+.quick-add:disabled, .quantity-stepper button:disabled, .purchase-quantity button:disabled { opacity: .55; cursor: not-allowed; }

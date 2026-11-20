@@ -17,7 +17,7 @@ type PaymentMethod = 'yape'|'transferencia';
 const steps = [{label:'Carrito de compras',Icon:ShoppingCart},{label:'Datos personales',Icon:UserRound},{label:'Tipo de entrega',Icon:Truck},{label:'Método de pago',Icon:CreditCard}];
 
 export function CheckoutExperience() {
-  const {items,subtotal,clear,remove,changeQuantity}=useCart();
+  const {items,subtotal,clear,remove,changeQuantity,remainingFor,stockFor}=useCart();
   const locale=useLocale();const router=useRouter();
   const formRef=useRef<HTMLFormElement>(null), checkoutKey=useRef(''), inFlight=useRef(false);
   const [session,setSession]=useState<Session|null>(null),[sessionFailed,setSessionFailed]=useState(false);
@@ -50,10 +50,18 @@ export function CheckoutExperience() {
     if(target===2&&delivery==='delivery'&&session?.customer&&!deliveryAddress?.id){setStep(2);setError('Guarda la dirección para continuar.');return false;}
     return true;
   }
-  function nextStep(){if(!items.length){setError('Añade una prenda para continuar.');return;}if(validate(step)){setReached(Math.max(reached,step+1));goTo(step+1);}}
+  function validStock(){
+    const totals=new Map<string,number>();
+    for(const item of items)totals.set(item.product.slug,(totals.get(item.product.slug)??0)+item.quantity);
+    const invalid=items.find(item=>(totals.get(item.product.slug)??0)>stockFor(item.product));
+    if(invalid){setError(`Solo quedan ${stockFor(invalid.product)} unidades de ${invalid.product.name}. Ajusta la cantidad para continuar.`);setStep(0);return false;}
+    return true;
+  }
+  function nextStep(){if(!validStock())return;if(!items.length){setError('Añade una prenda para continuar.');return;}if(validate(step)){setReached(Math.max(reached,step+1));goTo(step+1);}}
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(inFlight.current)return;
     if(step<3){nextStep();return;}
+    if(!validStock())return;
     if(!session?.csrf){setError('Recarga la página para volver a preparar tu sesión.');return;}
     if(!items.length){setError('Tu carrito está vacío.');return;}
     for(let index=1;index<=3;index++)if(!validate(index))return;
@@ -76,7 +84,7 @@ export function CheckoutExperience() {
         <ol className="purchase-steps" aria-label="Pasos de compra">{steps.map(({label,Icon},index)=><li key={label} className={index===step?'is-current':index<step?'is-complete':''}><button type="button" disabled={index>reached||placing} onClick={()=>goTo(index)} aria-current={index===step?'step':undefined}><span className="purchase-step-icon">{index<step?<Check size={25}/>:<Icon size={26} strokeWidth={1.35}/>}</span><span>{label}</span></button></li>)}</ol>
         <div className="purchase-columns">
           <form id="purchase-form" ref={formRef} onSubmit={submit} noValidate aria-busy={placing}>
-            <fieldset hidden={step!==0} data-checkout-step="0" disabled={placing} className="purchase-cart"><legend className="purchase-sr-only">Carrito de compras</legend><div className="purchase-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Total</th><th><span className="purchase-sr-only">Eliminar</span></th></tr></thead><tbody>{items.map(item=><tr key={cartItemKey(item)}><td><div className="purchase-cart-product"><Link href={`/${locale}/catalogo/${item.product.slug}`} tabIndex={-1}><img src={item.product.image} alt={item.product.name} width={78} height={102}/></Link><div><small>ASCENCIO PERÚ</small><Link href={`/${locale}/catalogo/${item.product.slug}`}>{item.product.name}</Link><span>{item.color} · {item.size}</span></div></div></td><td className="purchase-price">{money.format(item.product.price)}</td><td><div className="purchase-quantity"><button type="button" aria-label={`Restar una unidad de ${item.product.name}`} disabled={item.quantity<=1} onClick={()=>changeQuantity(cartItemKey(item),item.quantity-1)}><Minus size={13}/></button><output aria-label={`Cantidad de ${item.product.name}`}>{item.quantity}</output><button type="button" aria-label={`Añadir una unidad de ${item.product.name}`} disabled={item.quantity>=Math.min(20,item.product.stock??20)} onClick={()=>changeQuantity(cartItemKey(item),item.quantity+1)}><Plus size={13}/></button></div></td><td className="purchase-price purchase-line-total">{money.format(item.product.price*item.quantity)}</td><td><button className="purchase-remove" type="button" aria-label={`Eliminar ${item.product.name}`} onClick={()=>remove(cartItemKey(item))}><Trash2 size={17}/></button></td></tr>)}</tbody></table></div></fieldset>
+            <fieldset hidden={step!==0} data-checkout-step="0" disabled={placing} className="purchase-cart"><legend className="purchase-sr-only">Carrito de compras</legend><div className="purchase-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Total</th><th><span className="purchase-sr-only">Eliminar</span></th></tr></thead><tbody>{items.map(item=><tr key={cartItemKey(item)}><td><div className="purchase-cart-product"><Link href={`/${locale}/catalogo/${item.product.slug}`} tabIndex={-1}><img src={item.product.image} alt={item.product.name} width={78} height={102}/></Link><div><small>ASCENCIO PERÚ</small><Link href={`/${locale}/catalogo/${item.product.slug}`}>{item.product.name}</Link><span>{item.color} · {item.size}</span></div></div></td><td className="purchase-price">{money.format(item.product.price)}</td><td><div className="purchase-quantity"><button type="button" aria-label={`Restar una unidad de ${item.product.name}`} disabled={item.quantity<=1} onClick={()=>changeQuantity(cartItemKey(item),item.quantity-1)}><Minus size={13}/></button><output aria-label={`Cantidad de ${item.product.name}`}>{item.quantity}</output><button type="button" aria-label={`Añadir una unidad de ${item.product.name}`} disabled={remainingFor(item.product)===0} onClick={()=>changeQuantity(cartItemKey(item),item.quantity+1)}><Plus size={13}/></button></div></td><td className="purchase-price purchase-line-total">{money.format(item.product.price*item.quantity)}</td><td><button className="purchase-remove" type="button" aria-label={`Eliminar ${item.product.name}`} onClick={()=>remove(cartItemKey(item))}><Trash2 size={17}/></button></td></tr>)}</tbody></table></div></fieldset>
             <fieldset hidden={step!==1} data-checkout-step="1" disabled={placing} className="purchase-panel"><legend>¿Quién recibe el pedido?</legend>
               <div className="purchase-options" role="radiogroup" aria-label="Persona que recibe"><label className={recipient==='self'?'is-selected':''}><input type="radio" name="recipient_type" value="self" checked={recipient==='self'} disabled={!session.customer} onChange={()=>setRecipient('self')}/><UserRound size={22}/><span>Recibes tú{!session.customer&&<small>Inicia sesión para usar tus datos</small>}</span></label><label className={recipient==='other'?'is-selected':''}><input type="radio" name="recipient_type" value="other" checked={recipient==='other'} onChange={()=>setRecipient('other')}/><UsersRound size={22}/><span>Recibe alguien más</span></label></div>
               {recipient==='self'&&session.customer?<div className="purchase-recipient"><strong>{session.customer.name}</strong><span>{session.customer.email}</span><span>{session.customer.phone}</span><span>{session.customer.documentType||'DNI'}: {session.customer.documentNumber}</span></div>:<div className="purchase-fields">
