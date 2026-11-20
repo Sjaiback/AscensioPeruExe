@@ -22,9 +22,9 @@ export async function getProducts(locale = 'es'): Promise<Product[]> {
     if (!response.ok) throw new Error(`backend products ${response.status}`);
     const payload = await response.json() as {products?: Product[]};
     if (!Array.isArray(payload.products)) throw new Error('invalid products response');
-    return payload.products.map(normalizeProduct);
+    return payload.products.filter(product => (product.stock ?? 0) > 0).map(normalizeProduct);
   } catch {
-    return process.env.ALLOW_DEMO_CATALOG==='true'?fallbackProducts.map(normalizeProduct):[];
+    return process.env.ALLOW_DEMO_CATALOG==='true'?fallbackProducts.filter(product => (product.stock ?? 0) > 0).map(normalizeProduct):[];
   }
 }
 

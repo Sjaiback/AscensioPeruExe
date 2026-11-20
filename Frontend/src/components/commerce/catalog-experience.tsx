@@ -6,10 +6,12 @@ import {useTranslations} from 'next-intl';
 import {useMemo,useState} from 'react';
 import type {Product} from '@/lib/catalog';
 import {ProductCard} from './product-card';
+import {useCart} from './cart-provider';
 
 export function CatalogExperience({products}:{products:Product[]}){
   const t=useTranslations('Commerce');
-  const categories=['all',...Array.from(new Set(products.filter(p=>p.public).map(p=>p.category)))];
+  const {stockFor}=useCart();
+  const categories=['all',...Array.from(new Set(products.filter(p=>p.public&&stockFor(p)>0).map(p=>p.category)))];
   const [category,setCategory]=useState(()=>{
     if(typeof window==='undefined')return 'all';
     const requested=new URLSearchParams(window.location.search).get('categoria');
@@ -19,9 +21,9 @@ export function CatalogExperience({products}:{products:Product[]}){
   const [sort,setSort]=useState('featured');
   const [leadOpen,setLeadOpen]=useState(false);
   const visible=useMemo(()=>{
-    const filtered=products.filter(product=>(category==='all'||product.category===category)&&(product.name+' '+product.fiber+' '+product.description).toLowerCase().includes(query.toLowerCase()));
+    const filtered=products.filter(product=>stockFor(product)>0&&(category==='all'||product.category===category)&&(product.name+' '+product.fiber+' '+product.description).toLowerCase().includes(query.toLowerCase()));
     return [...filtered].sort((a,b)=>sort==='price-asc'?a.price-b.price:sort==='price-desc'?b.price-a.price:sort==='name'?a.name.localeCompare(b.name,'es'):0);
-  },[category,query,sort,products]);
+  },[category,query,sort,products,stockFor]);
   return <>
     <section className="catalog-toolbar" aria-label={t('filters')}>
       <div className="catalog-categories">{categories.map(item=><button type="button" className={category===item?'is-active':''} onClick={()=>setCategory(item)} key={item}>{item==='all'?t('all'):item}</button>)}</div>
