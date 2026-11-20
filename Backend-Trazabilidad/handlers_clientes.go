@@ -98,7 +98,13 @@ func (a *App) hClienteDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contactos, _ := qAll(a.db, "SELECT * FROM cliente_contactos WHERE codigo_cliente=? ORDER BY es_principal DESC", code)
-	direcciones, _ := qAll(a.db, "SELECT * FROM cliente_direcciones WHERE codigo_cliente=? ORDER BY tipo_direccion", code)
+	direcciones, err := qAll(a.db, `SELECT d.* FROM cliente_direcciones d WHERE codigo_cliente=? AND COALESCE(es_vigente,1)=1
+	 AND (to_jsonb(d)->>'web_origen' IS NULL OR to_jsonb(d)->>'web_origen' LIKE 'direccion:%')
+	 ORDER BY COALESCE(to_jsonb(d)->>'web_predeterminada','false') DESC,id_direccion`, code)
+	if err != nil {
+		http.Error(w, "No se pudieron cargar las direcciones del cliente.", http.StatusServiceUnavailable)
+		return
+	}
 	fechas, _ := qAll(a.db, "SELECT * FROM cliente_fechas_importantes WHERE codigo_cliente=? ORDER BY fecha", code)
 	historial, err := a.referenceRows(r, "pedidos/referencias/historial-cliente", url.Values{"cliente": {code}})
 	if err != nil {

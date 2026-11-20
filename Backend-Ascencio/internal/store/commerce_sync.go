@@ -41,6 +41,11 @@ CREATE TRIGGER addresses_crm_queue AFTER INSERT OR UPDATE OR DELETE ON customer_
 
 const commerceCRMDDL = `
 ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_origen TEXT;
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_etiqueta TEXT;
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_linea1 TEXT;
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_ubicacion TEXT;
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_referencia TEXT;
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_predeterminada BOOLEAN;
 CREATE UNIQUE INDEX IF NOT EXISTS cliente_direcciones_web_origen ON cliente_direcciones(codigo_cliente,web_origen) WHERE web_origen IS NOT NULL;
 CREATE TABLE IF NOT EXISTS web_catalogo_snapshot(
  codigo_producto TEXT PRIMARY KEY REFERENCES productos(codigo_producto),web_product_id BIGINT UNIQUE NOT NULL,slug TEXT UNIQUE NOT NULL,
@@ -317,11 +322,6 @@ func (s *Store) syncOrder(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback(ctx)
 	state := webToERPStatus(o.status)
-	if strings.TrimSpace(o.address) != "" && o.agency != "Recojo en tienda" {
-		if err = syncCRMOrderAddress(ctx, tx, fmt.Sprintf("WEB-%d", customerID), o); err != nil {
-			return err
-		}
-	}
 	if _, err = tx.Exec(ctx, `INSERT INTO pedidos(codigo_pedido,fecha_hora_recepcion,codigo_cliente,canal_ingreso,moneda_codigo,condicion_pago,estado) VALUES($1,$2,$3,'WEB','PEN',$4,$5) ON CONFLICT(codigo_pedido) DO NOTHING`, o.code, o.created, fmt.Sprintf("WEB-%d", customerID), o.payment, state); err != nil {
 		return err
 	}

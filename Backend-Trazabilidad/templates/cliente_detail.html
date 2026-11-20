@@ -90,9 +90,14 @@
         {{ if .Direcciones }}
         {{ range .Direcciones }}
         <div class="mb-2 pb-2 border-bottom">
-          <strong>{{ .tipo_direccion }}</strong> {{ if .es_vigente }}<span class="badge text-bg-success">Vigente</span>{{ end }}<br>
-          <small class="text-muted">{{ .direccion }}<br>
-          {{ .ciudad }}{{ if .pais_codigo }}, {{ .pais_codigo }}{{ end }}</small>
+          {{ if .web_linea1 }}
+          <strong>{{ .web_etiqueta }}</strong><br>
+          {{ if .web_predeterminada }}<small class="text-muted">Predeterminada</small><br>{{ end }}
+          <small class="text-muted">{{ .web_linea1 }}<br>{{ .web_ubicacion }}
+          {{ if .web_referencia }}<br>Referencia: {{ .web_referencia }}{{ end }}</small>
+          {{ else }}
+          <small class="text-muted">{{ .direccion }}<br>{{ .ciudad }}{{ if .pais_codigo }}, {{ .pais_codigo }}{{ end }}</small>
+          {{ end }}
         </div>
         {{ end }}
         {{ else }}

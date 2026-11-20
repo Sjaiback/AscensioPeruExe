@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -23,29 +22,18 @@ func syncCRMAddressBook(ctx context.Context, tx pgx.Tx, code string, country any
 		if address.Region != "" && address.Region != city {
 			city += ", " + address.Region
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO cliente_direcciones(codigo_cliente,tipo_direccion,direccion,ciudad,pais_codigo,es_vigente,web_origen)
-		 VALUES($1,'ENTREGA',$2,$3,$4,1,$5)
+		line1 := address.Street + " " + address.Number
+		if address.Apartment != "" {
+			line1 += ", " + address.Apartment
+		}
+		location := address.District + ", " + address.City + ", " + address.Region
+		if _, err := tx.Exec(ctx, `INSERT INTO cliente_direcciones(codigo_cliente,tipo_direccion,direccion,ciudad,pais_codigo,es_vigente,web_origen,web_etiqueta,web_linea1,web_ubicacion,web_referencia,web_predeterminada)
+		 VALUES($1,'ENTREGA',$2,$3,$4,1,$5,$6,$7,$8,$9,$10)
 		 ON CONFLICT(codigo_cliente,web_origen) WHERE web_origen IS NOT NULL
-		 DO UPDATE SET direccion=EXCLUDED.direccion,ciudad=EXCLUDED.ciudad,pais_codigo=EXCLUDED.pais_codigo,es_vigente=1`, code, street, city, country, fmt.Sprintf("direccion:%d", address.ID)); err != nil {
+		 DO UPDATE SET direccion=EXCLUDED.direccion,ciudad=EXCLUDED.ciudad,pais_codigo=EXCLUDED.pais_codigo,es_vigente=1,
+		 web_etiqueta=EXCLUDED.web_etiqueta,web_linea1=EXCLUDED.web_linea1,web_ubicacion=EXCLUDED.web_ubicacion,web_referencia=EXCLUDED.web_referencia,web_predeterminada=EXCLUDED.web_predeterminada`, code, street, city, country, fmt.Sprintf("direccion:%d", address.ID), address.Label, line1, location, address.Reference, address.IsDefault); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// Guest checkout and previously completed orders may have an address snapshot
-// without an entry in the account's address book. Preserve that delivery too.
-func syncCRMOrderAddress(ctx context.Context, tx pgx.Tx, code string, order webOrder) error {
-	var country any
-	if strings.TrimSpace(order.country) != "" {
-		if _, err := tx.Exec(ctx, `INSERT INTO paises(codigo_iso2,nombre) VALUES($1,$1) ON CONFLICT DO NOTHING`, order.country); err != nil {
-			return err
-		}
-		country = order.country
-	}
-	_, err := tx.Exec(ctx, `INSERT INTO cliente_direcciones(codigo_cliente,tipo_direccion,direccion,ciudad,pais_codigo,es_vigente,web_origen)
-	 SELECT $1,'ENTREGA',$2,$3,$4,1,$5
-	 WHERE NOT EXISTS(SELECT 1 FROM cliente_direcciones WHERE codigo_cliente=$1 AND es_vigente=1 AND split_part(direccion,' · Referencia: ',1)=$2)
-	 ON CONFLICT(codigo_cliente,web_origen) WHERE web_origen IS NOT NULL DO NOTHING`, code, order.address, order.city, country, fmt.Sprintf("pedido:%d", order.id))
-	return err
 }
