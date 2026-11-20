@@ -155,6 +155,9 @@ func (s *Store) SyncCommerce(ctx context.Context) error {
 	if err = s.syncERPOrderProgress(ctx); err != nil {
 		return fmt.Errorf("progress: %w", err)
 	}
+	if err = s.reconcileCommercialStock(ctx); err != nil {
+		return fmt.Errorf("commercial stock: %w", err)
+	}
 	_, err = s.CRM.Exec(ctx, `INSERT INTO web_integracion_estado(id,ultimo_exito) VALUES(1,now()) ON CONFLICT(id) DO UPDATE SET ultimo_exito=now()`)
 	return err
 }
