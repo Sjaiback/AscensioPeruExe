@@ -12,7 +12,8 @@ Los números de línea corresponden a esta versión del proyecto.
 | Selección del propietario | Backend-Trazabilidad/soa_runtime.go:82 | soaOwner: /clientes va a CRM, /pedidos a Pedidos, /inventario a Inventario |
 | Dirección del servicio | Backend-Trazabilidad/soa_runtime.go:156 | soaTarget obtiene y valida la URL configurada del destino |
 | Mediación del ESB | Backend-Trazabilidad/soa_runtime.go:192 | newSOABus construye los proxies y atiende descubrimiento, salud y peticiones |
-| Reenvío de petición | Backend-Trazabilidad/soa_runtime.go:324 | Selección de proxy por propietario; ServeHTTP reenvía hacia el servicio |
+| Selección del proxy | Backend-Trazabilidad/soa_runtime.go:327 | Busca el propietario de la ruta en el registro de proxies |
+| Reenvío de petición | Backend-Trazabilidad/soa_runtime.go:337 | proxy.ServeHTTP reenvía hacia el servicio y devuelve su respuesta |
 | Servidor ESB | Backend-Trazabilidad/soa_runtime.go:341 | runSOABus inicia el servidor HTTP del bus |
 | Configuración del CRM | deploy/docker-compose.vps-soa.yml:47 | Proceso independiente con SOA_SERVICE=crm y puerto 5101 |
 | Registro del ESB en VPS | deploy/docker-compose.vps-soa.yml:167 | SOA_URL_CRM=http://crm:5101 y destinos de los demás dominios |
