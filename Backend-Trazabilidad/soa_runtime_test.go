@@ -157,6 +157,56 @@ func TestSOATargetRejectsExternal(t *testing.T) {
 	}
 }
 
+func TestSOATargetAllowsOnlyConfiguredDockerServiceNames(t *testing.T) {
+	t.Setenv("SOA_URL_CRM", "http://crm:5101")
+	if u, err := soaTarget("crm"); err != nil || u.Host != "crm:5101" {
+		t.Fatalf("docker CRM target: url=%v err=%v", u, err)
+	}
+	t.Setenv("SOA_URL_CRM", "http://other-container:5101")
+	if _, err := soaTarget("crm"); err == nil {
+		t.Fatal("accepted an unregistered container host")
+	}
+	t.Setenv("SOA_URL_COMERCIO", "http://backend-ecommerce:8080")
+	if u, err := soaTarget("comercio"); err != nil || u.Host != "backend-ecommerce:8080" {
+		t.Fatalf("docker commerce target: url=%v err=%v", u, err)
+	}
+	t.Setenv("SOA_URL_COMERCIO", "http://api:8080")
+	if u, err := soaTarget("comercio"); err != nil || u.Host != "api:8080" {
+		t.Fatalf("existing VPS commerce target: url=%v err=%v", u, err)
+	}
+}
+
+func TestSOABindHostDefaultsLoopbackAndAllowsExplicitPrivateContainerBinding(t *testing.T) {
+	t.Setenv("SOA_BIND_HOST", "")
+	t.Setenv("SOA_ALLOW_PRIVATE_BIND", "")
+	if got, err := soaListenAddress("5000"); err != nil || got != "127.0.0.1:5000" {
+		t.Fatalf("default bind address: got=%q err=%v", got, err)
+	}
+	t.Setenv("SOA_BIND_HOST", "0.0.0.0")
+	if _, err := soaListenAddress("5000"); err == nil {
+		t.Fatal("allowed public binding without explicit private-network opt-in")
+	}
+	t.Setenv("SOA_ALLOW_PRIVATE_BIND", "true")
+	if got, err := soaListenAddress("5000"); err != nil || got != "0.0.0.0:5000" {
+		t.Fatalf("container bind address: got=%q err=%v", got, err)
+	}
+}
+
+func TestSOAClientAllowsOnlyPrivateDockerBusWithOptIn(t *testing.T) {
+	token := strings.Repeat("a", 32)
+	t.Setenv("SOA_ALLOW_PRIVATE_BIND", "")
+	if _, err := newSOAServiceClient("crm", "http://esb:5000", token); err == nil {
+		t.Fatal("allowed Docker ESB without private-network opt-in")
+	}
+	t.Setenv("SOA_ALLOW_PRIVATE_BIND", "true")
+	if _, err := newSOAServiceClient("crm", "http://esb:5000", token); err != nil {
+		t.Fatalf("rejected private Docker ESB: %v", err)
+	}
+	if _, err := newSOAServiceClient("crm", "http://example.com:5000", token); err == nil {
+		t.Fatal("accepted an external ESB target")
+	}
+}
+
 func TestSOAFormOriginSurvivesBus(t *testing.T) {
 	token := strings.Repeat("a", 32)
 	up := httptest.NewServer(erpSecurity(soaBoundary("crm", token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

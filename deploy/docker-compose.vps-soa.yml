@@ -1,0 +1,194 @@
+name: erp-soa
+
+x-erp-image: &erp-image
+  image: erp-soa-erp-soa:latest
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile.soa-vps
+  restart: unless-stopped
+
+x-erp-environment: &erp-environment
+  DATABASE_URL: postgres://ascencio_web:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the private VPS env file}@db:5432/crm_ascencio?sslmode=disable
+  ERP_BIND_HOST: 0.0.0.0
+  SOA_ALLOW_PRIVATE_BIND: "true"
+  SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Set SOA_INTERNAL_TOKEN in the private VPS env file}
+  SOA_ESB_URL: http://esb:5000
+  SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in the private VPS env file}
+  ERP_ADMIN_USER: ${ERP_ADMIN_USER:-admin}
+  ERP_ADMIN_PASSWORD: ${ERP_ADMIN_PASSWORD:-}
+  ERP_RESET_ADMIN: ${ERP_RESET_ADMIN:-false}
+  ELECTRONICA_PUBLISH_URL: http://esb:5000/api/v1/admin/products
+  ELECTRONICA_PUBLISH_TOKEN: ${ELECTRONICA_PUBLISH_TOKEN:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+
+x-erp-healthcheck: &erp-healthcheck
+  test:
+    - CMD-SHELL
+    - wget -q -O /dev/null --header="X-SOA-Token: $${SOA_INTERNAL_TOKEN}" "http://127.0.0.1:$${PORT}/internal/health"
+  interval: 10s
+  timeout: 4s
+  retries: 8
+  start_period: 20s
+
+services:
+  # Runs the shared schema migrations once; the remaining process chain waits
+  # for this portal health check before starting.
+  portal:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: portal
+      PORT: "5100"
+    networks: [ascencio-web]
+    expose: ["5100"]
+    healthcheck: *erp-healthcheck
+
+  crm:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: crm
+      PORT: "5101"
+    depends_on:
+      portal:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5101"]
+    healthcheck: *erp-healthcheck
+
+  catalogo:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: catalogo
+      PORT: "5102"
+    depends_on:
+      crm:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5102"]
+    healthcheck: *erp-healthcheck
+
+  inventario:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: inventario
+      PORT: "5103"
+    depends_on:
+      catalogo:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5103"]
+    healthcheck: *erp-healthcheck
+
+  compras:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: compras
+      PORT: "5104"
+      DNIRUC_TOKEN: ${DNIRUC_TOKEN:-}
+    depends_on:
+      inventario:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5104"]
+    healthcheck: *erp-healthcheck
+
+  pedidos:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: pedidos
+      PORT: "5105"
+    depends_on:
+      compras:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5105"]
+    healthcheck: *erp-healthcheck
+
+  pagos:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: pagos
+      PORT: "5106"
+    depends_on:
+      pedidos:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5106"]
+    healthcheck: *erp-healthcheck
+
+  personal:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: personal
+      PORT: "5107"
+    depends_on:
+      pagos:
+        condition: service_healthy
+    networks: [ascencio-web]
+    expose: ["5107"]
+    healthcheck: *erp-healthcheck
+
+  orquestador:
+    <<: *erp-image
+    environment:
+      SOA_SERVICE: orquestador
+      PORT: "5108"
+      SOA_BIND_HOST: 0.0.0.0
+      SOA_ALLOW_PRIVATE_BIND: "true"
+      SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Set SOA_INTERNAL_TOKEN in the private VPS env file}
+      SOA_ESB_URL: http://esb:5000
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in the private VPS env file}
+    depends_on:
+      personal:
+        condition: service_healthy
+      esb:
+        condition: service_started
+    networks: [ascencio-web]
+    expose: ["5108"]
+    healthcheck: *erp-healthcheck
+
+  esb:
+    <<: *erp-image
+    environment:
+      SOA_SERVICE: esb
+      PORT: "5000"
+      SOA_BIND_HOST: 0.0.0.0
+      SOA_ALLOW_PRIVATE_BIND: "true"
+      SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Set SOA_INTERNAL_TOKEN in the private VPS env file}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in the private VPS env file}
+      SOA_URL_PORTAL: http://portal:5100
+      SOA_URL_CRM: http://crm:5101
+      SOA_URL_CATALOGO: http://catalogo:5102
+      SOA_URL_INVENTARIO: http://inventario:5103
+      SOA_URL_COMPRAS: http://compras:5104
+      SOA_URL_PEDIDOS: http://pedidos:5105
+      SOA_URL_PAGOS: http://pagos:5106
+      SOA_URL_PERSONAL: http://personal:5107
+      SOA_URL_ORQUESTADOR: http://orquestador:5108
+      SOA_URL_COMERCIO: http://api:8080
+    depends_on:
+      personal:
+        condition: service_healthy
+    networks: [ascencio-web]
+    ports:
+      - "172.18.0.1:15081:5000"
+    expose: ["5000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5000/soa/services"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+      start_period: 10s
+
+networks:
+  ascencio-web:
+    external: true
+    name: ascencio-web_default

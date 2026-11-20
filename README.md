@@ -5,8 +5,7 @@
 El arranque local utiliza servicios por proceso y un ESB HTTP en el puerto 5000.
 Consulta el [informe de implementación SOA](docs/INFORME-SOA-IMPLEMENTACION.md), sus diagramas y límites.
 El estado está en `http://localhost:5000/soa/health` y los contratos en `http://localhost:5000/soa/openapi.json`.
-La separación es transicional: se conserva la base ERP compartida y el puente SQL comercial.
-El despliegue Docker descrito más abajo sigue siendo el modo monolítico anterior; aún no despliega estos procesos SOA.
+La separación es transicional: los procesos comparten la base ERP y el puente comercial conserva una cola SQL durable.
 
 Si PowerShell bloquea los scripts, habilítalos solo para esa sesión:
 
@@ -29,7 +28,7 @@ Necesita PostgreSQL activo, Go, Node.js, las dependencias del frontend instalada
 | Tienda web | `http://localhost:3000/es` |
 | ERP / ESB | `http://localhost:5000` |
 | API del ecommerce | `http://localhost:8080` |
-| Servicios internos | `5100`–`5107` (solo `127.0.0.1`) |
+| Servicios internos | `5100`–`5108` (loopback) |
 
 ### Acceso al ERP
 
@@ -117,31 +116,42 @@ D:\AscencioPeruProyecto
 └── .github/workflows/ci.yml   # vet + tests Go, typecheck + lint del frontend
 ```
 
-## Despliegue en VPS (Docker Compose)
+## Despliegue en VPS (Docker Compose, ESB y orquestador)
 
-Requisitos: Docker + Docker Compose v2 (con `--build`? no, `docker compose up`), y DNS hacia la VPS.
+El Compose de producción levanta portal, CRM, catálogo, inventario, compras, pedidos, pagos, personal, comercio, ESB y orquestador como procesos separados. El portal ejecuta las migraciones compartidas antes de que arranquen los dominios; el ESB queda publicado solo en `127.0.0.1:5000` para el proxy inverso del host. Los puertos internos `5100`–`5108` no se publican en Internet.
 
-1. Sube la carpeta `D:\AscencioPeruProyecto` al servidor (scp, rsync, Git…).
-2. Crea el `.env`:
-   ```sh
-   cp .env.example .env
-   nano .env   # pon DB_PASS, SESSION_SECRET y PUBLISH_TOKEN reales
-   ```
-3. Arranca:
-   ```sh
-   cd deploy
-   docker compose up -d --build
-   ```
-4. La primera vez Postgres crea las 2 bases y carga los `database/init/*.sql` (tardará un poco).
+En la raíz del repositorio, configura `.env` con los valores reales. Conserva el `DB_PASS`, `SESSION_SECRET`, `PUBLISH_TOKEN` y credenciales existentes al actualizar el VPS. Genera `SOA_INTERNAL_TOKEN` con `openssl rand -hex 32`; no uses el valor de ejemplo.
+
+```sh
+docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build --remove-orphans
+```
+
+`--remove-orphans` reemplaza el contenedor monolítico anterior por los nuevos procesos, sin eliminar volúmenes. **No uses `docker compose down -v`**: eso borra las bases y los archivos cargados.
+
+Verifica desde el VPS:
+
+```sh
+curl --fail http://127.0.0.1:5000/soa/health
+curl --fail http://127.0.0.1:5000/soa/services
+curl --fail http://127.0.0.1:5000/soa/services/orquestador
+curl --fail http://127.0.0.1/es
+```
+
+La primera creación de PostgreSQL carga `database/init/*.sql`. En actualizaciones no se recrean bases existentes; el contenedor `portal` ejecuta las migraciones de la versión al iniciar.
 
 Servicios expuestos:
 
 | Puerto | Servicio |
 |--------|----------|
 | 80     | Frontend de la tienda (nginx) |
-| 8080   | API + assets del ecommerce (nginx) |
-| 5000   | CRM / Trazabilidad |
+| 8080   | API + assets del comercio, enrutados por el ESB |
+| 5000   | ESB ERP (solo loopback del VPS) |
 | 5432   | PostgreSQL (opcional: comenta `ports` para no exponerlo) |
+
+Los procesos internos `5100`–`5108` solo están expuestos en la red privada de Docker. El orquestador queda en el proceso `5108`; sus validaciones públicas se atienden por `http://127.0.0.1:5000/orquestacion/...` a través del ESB.
+
+Si la tienda ya corre en otro proyecto Docker de la misma VPS (por ejemplo, el proxy Caddy actual), usa el overlay `deploy/docker-compose.vps-soa.yml`. Pon una copia privada de sus variables de ERP en un archivo fuera del repositorio y pásalo con `--env-file`; el overlay conecta los procesos al network existente `ascencio-web_default` y conserva el endpoint del ERP en `172.18.0.1:15081`.
 
 Ejemplo con Nginx "real" como proxy inverso al 80/8080, más HTTPS (certbot) es lo recomendado en producción.
 

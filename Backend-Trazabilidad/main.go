@@ -225,8 +225,8 @@ func main() {
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	if service != "" && host != "127.0.0.1" && host != "::1" {
-		log.Fatal("Los servicios SOA internos solo pueden escuchar en loopback")
+	if service != "" && host != "127.0.0.1" && host != "::1" && !(host == "0.0.0.0" && os.Getenv("SOA_ALLOW_PRIVATE_BIND") == "true") {
+		log.Fatal("Los servicios SOA internos solo pueden escuchar en loopback o en la red privada autorizada")
 	}
 	handler := soaServiceHandler(service, os.Getenv("SOA_INTERNAL_TOKEN"), app.auditMutations(mux))
 	// En modo SOA el portero es el ESB; el monolito se protege a sí mismo.
@@ -249,7 +249,11 @@ func runSOAOrchestrator() error {
 	if port == "" {
 		port = soaPorts["orquestador"]
 	}
-	log.Printf("Orquestador de negocio en 127.0.0.1:%s; dependencias vía ESB", port)
-	server := &http.Server{Addr: net.JoinHostPort("127.0.0.1", port), Handler: newSOAOrchestratorHandler(token, services), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
+	addr, err := soaListenAddress(port)
+	if err != nil {
+		return err
+	}
+	log.Printf("Orquestador de negocio en %s; dependencias vía ESB", addr)
+	server := &http.Server{Addr: addr, Handler: newSOAOrchestratorHandler(token, services), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
 	return server.ListenAndServe()
 }

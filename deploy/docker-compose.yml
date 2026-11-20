@@ -1,13 +1,44 @@
 name: ascencio
 
+x-erp-image: &erp-image
+  image: ascencio/erp-soa:latest
+  build:
+    context: ../Backend-Trazabilidad
+    dockerfile: ../deploy/Dockerfile.backend-trazabilidad
+  restart: unless-stopped
+
+x-erp-environment: &erp-environment
+  DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS}@db:5432/CRM_Ascencio?sslmode=disable
+  ERP_BIND_HOST: 0.0.0.0
+  SOA_ALLOW_PRIVATE_BIND: "true"
+  SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Define SOA_INTERNAL_TOKEN en .env}
+  SOA_ESB_URL: http://esb:5000
+  SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env}
+  ERP_ADMIN_USER: ${ERP_ADMIN_USER:-admin}
+  ERP_ADMIN_PASSWORD: ${ERP_ADMIN_PASSWORD:-}
+  ERP_RESET_ADMIN: ${ERP_RESET_ADMIN:-false}
+  ELECTRONICA_PUBLISH_URL: http://esb:5000/api/v1/admin/products
+  ELECTRONICA_PUBLISH_TOKEN: ${PUBLISH_TOKEN:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+
+x-erp-healthcheck: &erp-healthcheck
+  test:
+    - CMD-SHELL
+    - wget -q -O /dev/null --header="X-SOA-Token: $${SOA_INTERNAL_TOKEN}" "http://127.0.0.1:$${PORT}/internal/health"
+  interval: 10s
+  timeout: 4s
+  retries: 8
+  start_period: 20s
+
 services:
-  # ── Base de datos única: 2 bases dentro del mismo PostgreSQL ──
+  # One PostgreSQL server, preserving the two existing business databases.
   db:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_PASSWORD: ${DB_PASS:?Define DB_PASS en .env}
       POSTGRES_DB: postgres
       TZ: America/Lima
     volumes:
@@ -15,31 +46,127 @@ services:
       - ./pg-init:/docker-entrypoint-initdb.d:ro
       - ../database/init:/seed:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 12
     ports:
       - "127.0.0.1:5432:5432"
-    # Nota: si no quieres exponer 5432 al público, comenta el bloque ports.
 
-  # ── Ecommerce backend (Go API, DB ascencio, sirve /assets y el puente) ──
+  # The portal is the sole process allowed to run the shared schema migrations.
+  portal:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: portal
+      PORT: "5100"
+    depends_on:
+      db:
+        condition: service_healthy
+    expose: ["5100"]
+    healthcheck: *erp-healthcheck
+
+  crm:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: crm
+      PORT: "5101"
+    depends_on:
+      portal:
+        condition: service_healthy
+    expose: ["5101"]
+    healthcheck: *erp-healthcheck
+
+  catalogo:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: catalogo
+      PORT: "5102"
+    depends_on:
+      crm:
+        condition: service_healthy
+    expose: ["5102"]
+    healthcheck: *erp-healthcheck
+
+  inventario:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: inventario
+      PORT: "5103"
+    depends_on:
+      catalogo:
+        condition: service_healthy
+    expose: ["5103"]
+    healthcheck: *erp-healthcheck
+
+  compras:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: compras
+      PORT: "5104"
+      DNIRUC_TOKEN: ${DNIRUC_TOKEN:-}
+    depends_on:
+      inventario:
+        condition: service_healthy
+    expose: ["5104"]
+    healthcheck: *erp-healthcheck
+
+  pedidos:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: pedidos
+      PORT: "5105"
+    depends_on:
+      compras:
+        condition: service_healthy
+    expose: ["5105"]
+    healthcheck: *erp-healthcheck
+
+  pagos:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: pagos
+      PORT: "5106"
+    depends_on:
+      pedidos:
+        condition: service_healthy
+    expose: ["5106"]
+    healthcheck: *erp-healthcheck
+
+  personal:
+    <<: *erp-image
+    environment:
+      <<: *erp-environment
+      SOA_SERVICE: personal
+      PORT: "5107"
+    depends_on:
+      pagos:
+        condition: service_healthy
+    expose: ["5107"]
+    healthcheck: *erp-healthcheck
+
   backend-ecommerce:
     build:
       context: ../Backend-Ascencio
       dockerfile: ../deploy/Dockerfile.backend-ascencio
     restart: unless-stopped
     environment:
-      APP_URL: ${APP_URL:-http://localhost:3000}
-      FRONTEND_URL: ${APP_URL:-http://localhost:3000}
+      APP_URL: ${APP_URL:-http://localhost}
+      FRONTEND_URL: ${APP_URL:-http://localhost}
       PORT: "8080"
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: ascencio
       DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS}
+      DB_PASS: ${DB_PASS:?Define DB_PASS en .env}
       CRM_DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS}@db:5432/CRM_Ascencio?sslmode=disable
-      SESSION_SECRET: ${SESSION_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env}
       PUBLISH_TOKEN: ${PUBLISH_TOKEN:-}
       STATIC_DIR: data
       SMTP_ENABLED: ${SMTP_ENABLED:-false}
@@ -49,7 +176,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
-      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Ascencio Perú}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
@@ -62,52 +189,98 @@ services:
     volumes:
       - uploads:/app/data/assets/uploads
     depends_on:
+      portal:
+        condition: service_healthy
       db:
         condition: service_healthy
-    expose:
-      - "8080"
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/products"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+      start_period: 20s
 
-  # ── CRM / Trazabilidad (Go, DB CRM_Ascencio, publica al ecommerce) ──
-  backend-trazabilidad:
-    build:
-      context: ../Backend-Trazabilidad
-      dockerfile: ../deploy/Dockerfile.backend-trazabilidad
-    restart: unless-stopped
+  esb:
+    <<: *erp-image
     environment:
-      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASS}@db:5432/CRM_Ascencio?sslmode=disable
+      SOA_SERVICE: esb
       PORT: "5000"
-      ERP_BIND_HOST: "0.0.0.0"
-      ELECTRONICA_PUBLISH_URL: ${ELECTRONICA_PUBLISH_URL:-http://backend-ecommerce:8080/api/v1/admin/products}
-      ELECTRONICA_PUBLISH_TOKEN: ${PUBLISH_TOKEN:-}
+      ERP_BIND_HOST: 0.0.0.0
+      SOA_BIND_HOST: 0.0.0.0
+      SOA_ALLOW_PRIVATE_BIND: "true"
+      SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Define SOA_INTERNAL_TOKEN en .env}
+      SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env}
+      SOA_URL_PORTAL: http://portal:5100
+      SOA_URL_CRM: http://crm:5101
+      SOA_URL_CATALOGO: http://catalogo:5102
+      SOA_URL_INVENTARIO: http://inventario:5103
+      SOA_URL_COMPRAS: http://compras:5104
+      SOA_URL_PEDIDOS: http://pedidos:5105
+      SOA_URL_PAGOS: http://pagos:5106
+      SOA_URL_PERSONAL: http://personal:5107
+      SOA_URL_ORQUESTADOR: http://orquestador:5108
+      SOA_URL_COMERCIO: http://backend-ecommerce:8080
     depends_on:
-      db:
+      personal:
         condition: service_healthy
+      backend-ecommerce:
+        condition: service_healthy
+    expose: ["5000"]
     ports:
       - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5000/soa/services"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+      start_period: 10s
 
-  # ── Frontend (Next.js standalone) ──
+  orquestador:
+    <<: *erp-image
+    environment:
+      SOA_SERVICE: orquestador
+      PORT: "5108"
+      SOA_BIND_HOST: 0.0.0.0
+      SOA_ALLOW_PRIVATE_BIND: "true"
+      SOA_INTERNAL_TOKEN: ${SOA_INTERNAL_TOKEN:?Define SOA_INTERNAL_TOKEN en .env}
+      SOA_ESB_URL: http://esb:5000
+      SESSION_SECRET: ${SESSION_SECRET:?Define SESSION_SECRET en .env}
+    depends_on:
+      personal:
+        condition: service_healthy
+      esb:
+        condition: service_started
+    expose: ["5108"]
+    healthcheck: *erp-healthcheck
+
   frontend:
     build:
       context: ../Frontend
       dockerfile: ../deploy/Dockerfile.frontend
       args:
-        NEXT_PUBLIC_BACKEND_URL: ${APP_URL:-http://localhost:3000}
-        BACKEND_INTERNAL_URL: http://backend-ecommerce:8080
-        NEXT_PUBLIC_SITE_URL: ${APP_URL:-http://localhost:3000}
+        BACKEND_INTERNAL_URL: http://esb:5000
+        NEXT_PUBLIC_BACKEND_URL: ${APP_URL:-http://localhost}
+        NEXT_PUBLIC_SITE_URL: ${APP_URL:-http://localhost}
         NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-51999999999}
     restart: unless-stopped
     environment:
       PORT: "3000"
-      NEXT_PUBLIC_BACKEND_URL: ${APP_URL:-http://localhost:3000}
-      BACKEND_INTERNAL_URL: http://backend-ecommerce:8080
-      NEXT_PUBLIC_SITE_URL: ${APP_URL:-http://localhost:3000}
+      BACKEND_INTERNAL_URL: http://esb:5000
+      NEXT_PUBLIC_BACKEND_URL: ${APP_URL:-http://localhost}
+      NEXT_PUBLIC_SITE_URL: ${APP_URL:-http://localhost}
       NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-51999999999}
     depends_on:
-      - backend-ecommerce
-    expose:
-      - "3000"
+      esb:
+        condition: service_started
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/es"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
 
-  # ── Nginx frontal (80 → frontend, 8080 → ecommerce API/assets) ──
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -117,8 +290,12 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - frontend
-      - backend-ecommerce
+      frontend:
+        condition: service_healthy
+      esb:
+        condition: service_started
+      backend-ecommerce:
+        condition: service_healthy
 
 volumes:
   pgdata:

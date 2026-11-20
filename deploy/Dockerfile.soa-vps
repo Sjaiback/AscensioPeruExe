@@ -1,0 +1,14 @@
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY Backend-Trazabilidad/go.mod Backend-Trazabilidad/go.sum ./
+RUN go mod download
+COPY Backend-Trazabilidad/ ./
+RUN CGO_ENABLED=0 go build -o /out/trazabilidad .
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata
+WORKDIR /app
+ENV TZ=America/Lima
+COPY --from=build /out/trazabilidad /app/trazabilidad
+EXPOSE 5000 5100 5101 5102 5103 5104 5105 5106 5107 5108
+ENTRYPOINT ["/app/trazabilidad"]

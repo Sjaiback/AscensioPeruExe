@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -64,8 +65,14 @@ func newSOAServiceClient(service, base, token string) (*soaServiceClient, error)
 		base = "http://127.0.0.1:5000"
 	}
 	u, err := url.Parse(base)
-	if err != nil || u.Scheme != "http" || (u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return nil, errors.New("SOA_ESB_URL debe ser HTTP loopback sin credenciales ni ruta")
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return nil, errors.New("SOA_ESB_URL debe ser HTTP sin credenciales ni ruta")
+	}
+	host := strings.ToLower(u.Hostname())
+	loopback := host == "127.0.0.1" || host == "localhost" || host == "::1"
+	privateBus := host == "esb" && u.Port() == "5000" && os.Getenv("SOA_ALLOW_PRIVATE_BIND") == "true"
+	if !loopback && !privateBus {
+		return nil, errors.New("SOA_ESB_URL debe apuntar a loopback o al ESB privado autorizado")
 	}
 	if !validSOAService(service) || len(token) < 32 {
 		return nil, errors.New("identidad SOA inválida")

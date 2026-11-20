@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -158,10 +159,34 @@ func soaTarget(name string) (*url.URL, error) {
 		raw = "http://127.0.0.1:" + soaPorts[name]
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" || (u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return nil, fmt.Errorf("SOA_URL_%s debe ser HTTP loopback sin credenciales ni ruta", strings.ToUpper(name))
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return nil, fmt.Errorf("SOA_URL_%s debe ser HTTP sin credenciales, ruta ni parámetros", strings.ToUpper(name))
+	}
+	host := strings.ToLower(u.Hostname())
+	loopback := host == "127.0.0.1" || host == "localhost" || host == "::1"
+	composeName := name
+	if name == "comercio" {
+		if (host == "backend-ecommerce" || host == "api") && u.Port() == soaPorts[name] {
+			return u, nil
+		}
+		composeName = "backend-ecommerce"
+	}
+	privateComposeTarget := host == composeName && u.Port() == soaPorts[name]
+	if !loopback && !privateComposeTarget {
+		return nil, fmt.Errorf("SOA_URL_%s debe apuntar a loopback o al nombre privado del servicio en Docker", strings.ToUpper(name))
 	}
 	return u, nil
+}
+
+func soaListenAddress(port string) (string, error) {
+	host := strings.TrimSpace(os.Getenv("SOA_BIND_HOST"))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	if host != "127.0.0.1" && host != "::1" && !(host == "0.0.0.0" && os.Getenv("SOA_ALLOW_PRIVATE_BIND") == "true") {
+		return "", fmt.Errorf("SOA_BIND_HOST solo permite loopback o 0.0.0.0 en una red privada autorizada")
+	}
+	return net.JoinHostPort(host, port), nil
 }
 
 func newSOABus(token string, targets map[string]*url.URL) http.Handler {
@@ -330,8 +355,12 @@ func runSOABus() error {
 	if port == "" {
 		port = "5000"
 	}
-	log.Printf("ESB HTTP local en 127.0.0.1:%s; base legacy compartida", port)
-	server := &http.Server{Addr: "127.0.0.1:" + port, Handler: erpAuthGate(soaBusSecurity(newSOABus(token, targets))), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 35 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
+	addr, err := soaListenAddress(port)
+	if err != nil {
+		return err
+	}
+	log.Printf("ESB HTTP en %s; base legacy compartida", addr)
+	server := &http.Server{Addr: addr, Handler: erpAuthGate(soaBusSecurity(newSOABus(token, targets))), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 35 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second}
 	return server.ListenAndServe()
 }
 
