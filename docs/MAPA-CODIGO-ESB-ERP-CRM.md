@@ -66,9 +66,11 @@ commerce_sync.go; no debe presentarse ese puente como una llamada por ESB.
 La libreta del ecommerce se guarda en customer_addresses. Los cambios en esa
 tabla ponen al cliente en crm_customer_outbox y el sincronizador los copia a
 cliente_direcciones. web_origen identifica las filas procedentes de la web para
-actualizarlas sin reemplazar direcciones manuales. Los pedidos con envío también
-aportan una dirección histórica si aún no está registrada. Los pedidos con recojo
-en tienda no se convierten en una dirección de entrega del cliente.
+actualizarlas sin reemplazar direcciones manuales. La ficha muestra únicamente
+las direcciones vigentes de la libreta y las direcciones manuales del ERP.
+Las direcciones históricas de pedidos permanecen en el detalle de Pedidos y no
+se incorporan a la libreta del cliente. Se conserva el mismo nombre, calle,
+interior, distrito, ciudad, región, referencia y marca predeterminada de la web.
 
 Archivos de esta integración: internal/store/crm_addresses.go, crm_sync.go y
 commerce_sync.go dentro de Backend-Ascencio. RunCRMSync reintenta el trabajo
