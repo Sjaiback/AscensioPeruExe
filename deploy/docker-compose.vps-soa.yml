@@ -3,7 +3,7 @@ name: erp-soa
 x-erp-image: &erp-image
   image: erp-soa-erp-soa:latest
   build:
-    context: ..
+    context: .
     dockerfile: deploy/Dockerfile.soa-vps
   restart: unless-stopped
 
