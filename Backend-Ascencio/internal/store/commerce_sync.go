@@ -28,9 +28,20 @@ DROP TRIGGER IF EXISTS items_crm_queue ON order_items;
 CREATE TRIGGER items_crm_queue AFTER INSERT OR UPDATE ON order_items FOR EACH ROW EXECUTE FUNCTION queue_crm_order();
 INSERT INTO crm_order_outbox(order_id) SELECT id FROM orders ON CONFLICT DO NOTHING;
 INSERT INTO crm_customer_outbox(customer_id) SELECT id FROM customers ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION queue_crm_address() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE owner_id BIGINT; BEGIN
+ IF TG_OP='DELETE' THEN owner_id=OLD.customer_id; ELSE owner_id=NEW.customer_id; END IF;
+ INSERT INTO crm_customer_outbox(customer_id) SELECT id FROM customers WHERE id=owner_id
+ ON CONFLICT(customer_id) DO UPDATE SET version=crm_customer_outbox.version+1,attempts=0,updated_at=now();
+ RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS addresses_crm_queue ON customer_addresses;
+CREATE TRIGGER addresses_crm_queue AFTER INSERT OR UPDATE OR DELETE ON customer_addresses FOR EACH ROW EXECUTE FUNCTION queue_crm_address();
 `
 
 const commerceCRMDDL = `
+ALTER TABLE cliente_direcciones ADD COLUMN IF NOT EXISTS web_origen TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS cliente_direcciones_web_origen ON cliente_direcciones(codigo_cliente,web_origen) WHERE web_origen IS NOT NULL;
 CREATE TABLE IF NOT EXISTS web_catalogo_snapshot(
  codigo_producto TEXT PRIMARY KEY REFERENCES productos(codigo_producto),web_product_id BIGINT UNIQUE NOT NULL,slug TEXT UNIQUE NOT NULL,
  nombre TEXT NOT NULL,categoria TEXT NOT NULL,imagen TEXT NOT NULL,fibra TEXT NOT NULL,precio NUMERIC(12,2) NOT NULL,stock_disponible INT NOT NULL,
@@ -306,6 +317,11 @@ func (s *Store) syncOrder(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback(ctx)
 	state := webToERPStatus(o.status)
+	if strings.TrimSpace(o.address) != "" && o.agency != "Recojo en tienda" {
+		if err = syncCRMOrderAddress(ctx, tx, fmt.Sprintf("WEB-%d", customerID), o); err != nil {
+			return err
+		}
+	}
 	if _, err = tx.Exec(ctx, `INSERT INTO pedidos(codigo_pedido,fecha_hora_recepcion,codigo_cliente,canal_ingreso,moneda_codigo,condicion_pago,estado) VALUES($1,$2,$3,'WEB','PEN',$4,$5) ON CONFLICT(codigo_pedido) DO NOTHING`, o.code, o.created, fmt.Sprintf("WEB-%d", customerID), o.payment, state); err != nil {
 		return err
 	}

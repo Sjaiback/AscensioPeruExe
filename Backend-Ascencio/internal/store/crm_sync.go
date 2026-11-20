@@ -77,6 +77,10 @@ func (s *Store) FlushCRMSync(ctx context.Context) error {
 }
 
 func (s *Store) syncCRMCustomer(ctx context.Context, c *Customer) error {
+	addresses, err := s.CustomerAddresses(ctx, c.ID)
+	if err != nil {
+		return err
+	}
 	tx, err := s.CRM.Begin(ctx)
 	if err != nil {
 		return err
@@ -130,6 +134,9 @@ func (s *Store) syncCRMCustomer(ctx context.Context, c *Customer) error {
 				return err
 			}
 		}
+	}
+	if err = syncCRMAddressBook(ctx, tx, code, country, addresses); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }
