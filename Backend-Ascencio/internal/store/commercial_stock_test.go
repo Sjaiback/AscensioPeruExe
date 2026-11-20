@@ -92,6 +92,14 @@ func TestCommercialStockReconciliation(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(3)
+	// A failing import must still hide stale stock if the ERP is exhausted.
+	if _, err = crm.Exec(ctx, `UPDATE stock_productos SET unidades_disponibles=0`); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.reconcileCommercialStock(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
 	if _, err = crm.Exec(ctx, `UPDATE stock_productos SET unidades_disponibles=3`); err != nil {
 		t.Fatal(err)
 	}

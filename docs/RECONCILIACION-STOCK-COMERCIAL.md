@@ -9,8 +9,9 @@ vendible de la tienda con unidades_disponibles del ERP. Las unidades reservadas
 no se agregan a lo que puede comprar otro cliente.
 
 La reconciliación bloquea los productos de comercio en el mismo orden por slug
-que utiliza el checkout. Solo toma el saldo del ERP si la cola de pedidos está
-vacía después de adquirir los bloqueos. Así no restaura un saldo anterior cuando
+que utiliza el checkout. Solo aumenta el saldo hasta el del ERP si la cola de
+pedidos está vacía después de adquirir los bloqueos. Con importaciones pendientes
+solo permite reducciones, incluso si falla una importación. Así no restaura un saldo anterior cuando
 una compra web acaba de descontar unidades pero aún no fue importada al ERP.
 La comprobación se realiza en cada ciclo de sincronización de cinco segundos.
 

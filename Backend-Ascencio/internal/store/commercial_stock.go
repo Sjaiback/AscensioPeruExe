@@ -6,24 +6,27 @@ import (
 
 // The ERP owns sellable units. Checkout first deducts in commerce and queues
 // its reservation for the ERP. Lock commerce products before checking that
-// queue: an unimported checkout must never be overwritten with the old ERP
-// balance. This also serializes reconciliation against concurrent checkout.
+// queue: pending imports allow reductions only, never increases that restore
+// sold units. This serializes reconciliation against concurrent checkout.
 func (s *Store) reconcileCommercialStock(ctx context.Context) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	rows, err := tx.Query(ctx, `SELECT id FROM products ORDER BY slug FOR UPDATE`)
+	rows, err := tx.Query(ctx, `SELECT id,stock FROM products ORDER BY slug FOR UPDATE`)
 	if err != nil {
 		return err
 	}
+	current := map[int64]int{}
 	for rows.Next() {
 		var id int64
-		if err = rows.Scan(&id); err != nil {
+		var stock int
+		if err = rows.Scan(&id, &stock); err != nil {
 			rows.Close()
 			return err
 		}
+		current[id] = stock
 	}
 	rows.Close()
 	if err = rows.Err(); err != nil {
@@ -32,9 +35,6 @@ func (s *Store) reconcileCommercialStock(ctx context.Context) error {
 	var pending bool
 	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM crm_order_outbox)`).Scan(&pending); err != nil {
 		return err
-	}
-	if pending {
-		return nil
 	}
 	source, err := s.CRM.Query(ctx, `SELECT w.web_product_id,floor(s.unidades_disponibles)::int
 	 FROM stock_productos s JOIN web_catalogo_snapshot w USING(codigo_producto) ORDER BY w.web_product_id`)
@@ -52,6 +52,13 @@ func (s *Store) reconcileCommercialStock(ctx context.Context) error {
 		var available int
 		if err = source.Scan(&id, &available); err != nil {
 			return err
+		}
+		stock, exists := current[id]
+		if !exists {
+			continue
+		}
+		if pending && stock < available {
+			available = stock
 		}
 		_, e := tx.Exec(ctx, `UPDATE products SET stock=$1 WHERE id=$2 AND stock IS DISTINCT FROM $1`, available, id)
 		if e != nil {

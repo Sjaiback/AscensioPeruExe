@@ -150,6 +150,11 @@ func (s *Store) SyncCommerce(ctx context.Context) error {
 		return fmt.Errorf("catalog: %w", err)
 	}
 	if err = s.flushOrders(ctx); err != nil {
+		// Failed imports must not leave stale sellable units on the storefront.
+		// Reconciliation may lower stock with pending work, but never raise it.
+		if reconcileErr := s.reconcileCommercialStock(ctx); reconcileErr != nil {
+			return fmt.Errorf("orders: %w; stock reconciliation: %v", err, reconcileErr)
+		}
 		return fmt.Errorf("orders: %w", err)
 	}
 	if err = s.syncERPOrderProgress(ctx); err != nil {
