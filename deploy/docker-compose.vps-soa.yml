@@ -25,7 +25,7 @@ x-erp-environment: &erp-environment
 x-erp-healthcheck: &erp-healthcheck
   test:
     - CMD-SHELL
-    - wget -q -O /dev/null --header="X-SOA-Token: $${SOA_INTERNAL_TOKEN}" "http://127.0.0.1:$${PORT}/internal/health"
+    - 'wget -q -O /dev/null --header="X-SOA-Token: $${SOA_INTERNAL_TOKEN}" "http://127.0.0.1:$${PORT}/internal/health"'
   interval: 10s
   timeout: 4s
   retries: 8
