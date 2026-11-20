@@ -1,4 +1,4 @@
-param([switch]$Restart,[switch]$ResetAdmin,[switch]$Secure,[switch]$Sandbox)
+param([switch]$Restart,[switch]$ResetAdmin,[switch]$Secure,[switch]$Sandbox,[switch]$SkipTests)
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskRuntime=Join-Path $taskRoot '.local-runtime\soa'
@@ -51,7 +51,7 @@ if($taskSandbox){
  }
  if($taskAdminPassword.Length -lt 10){throw 'La contraseña local del ERP es inválida. Borra .local-runtime/soa/erp-admin-password.txt y vuelve a iniciar.'}
 }
-$taskServices=[ordered]@{portal=5100;crm=5101;catalogo=5102;inventario=5103;compras=5104;pedidos=5105;pagos=5106;personal=5107}
+$taskServices=[ordered]@{portal=5100;crm=5101;catalogo=5102;inventario=5103;compras=5104;pedidos=5105;pagos=5106;personal=5107;orquestador=5108}
 function Get-TaskListener($taskPort){@(Get-NetTCPConnection -State Listen -LocalPort $taskPort -ErrorAction SilentlyContinue)}
 # Un proceso puede desaparecer entre la consulta del puerto y la del proceso
 # (Next reinicia sus hijos). Se considera propio si vive en el proyecto o si es
@@ -114,12 +114,12 @@ if((Get-TaskListener 5000).Count -and -not $Restart){
 $taskGo=(Get-Command go -ErrorAction Stop).Source
 $taskBinary=Join-Path $taskRuntime ('erp-soa-'+[DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff')+'.exe')
 Push-Location (Join-Path $taskRoot 'Backend-Trazabilidad')
-try{& $taskGo test ./...;if($LASTEXITCODE -ne 0){throw 'Pruebas ERP fallaron'};& $taskGo build -o $taskBinary .;if($LASTEXITCODE -ne 0){throw 'Compilación SOA falló'}}finally{Pop-Location}
+try{if(-not $SkipTests){& $taskGo test ./...;if($LASTEXITCODE -ne 0){throw 'Pruebas ERP fallaron'}};& $taskGo build -o $taskBinary .;if($LASTEXITCODE -ne 0){throw 'Compilación SOA falló'}}finally{Pop-Location}
 if($Restart){
  foreach($taskPort in $taskServices.Values){foreach($taskListener in (Get-TaskListener $taskPort)){Stop-Process -Id $taskListener.OwningProcess}}
  foreach($taskPort in $taskServices.Values){Wait-TaskPortFree $taskPort}
 }elseif(@($taskServices.Values | Where-Object {(Get-TaskListener $_).Count}).Count){throw 'Hay servicios SOA parciales; usa -Restart para reemplazar solo los procesos de este proyecto.'}
-$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','ERP_ALLOW_WEAK_LOCAL_PASSWORD','PIPER_BIN','PIPER_MODEL','EDGE_TTS_BIN','EDGE_TTS_VOICE','GEMINI_API_KEY','GEMINI_MODEL')
+$taskKeys=@('DATABASE_URL','PORT','ERP_BIND_HOST','SOA_SERVICE','SOA_INTERNAL_TOKEN','SOA_ESB_URL','ELECTRONICA_PUBLISH_URL','ELECTRONICA_PUBLISH_TOKEN','BACKEND_INTERNAL_URL','NEXT_PUBLIC_BACKEND_URL','SESSION_SECRET','ERP_ADMIN_USER','ERP_ADMIN_PASSWORD','ERP_RESET_ADMIN','ERP_ALLOW_WEAK_LOCAL_PASSWORD','PIPER_BIN','PIPER_MODEL','EDGE_TTS_BIN','EDGE_TTS_VOICE','GEMINI_API_KEY','GEMINI_MODEL','DNIRUC_TOKEN','DNIRUC_BASE')
 $taskPrevious=@{};foreach($taskKey in $taskKeys){$taskPrevious[$taskKey]=[Environment]::GetEnvironmentVariable($taskKey)}
 $taskStarted=@()
 function Start-TaskProcess($taskName,$taskFile,$taskDir,$taskArgs=@()){
@@ -163,6 +163,8 @@ try{
  $env:GEMINI_MODEL='gemini-3.5-flash-lite'
  foreach($taskName in $taskServices.Keys){
   $env:SOA_SERVICE=$taskName;$env:PORT=[string]$taskServices[$taskName]
+  $env:DNIRUC_TOKEN=$null;$env:DNIRUC_BASE=$null
+  if($taskName -eq 'compras'){$env:DNIRUC_TOKEN=$taskValues.DNIRUC_TOKEN;$env:DNIRUC_BASE=$taskValues.DNIRUC_BASE}
   $taskStarted+=Start-TaskProcess $taskName $taskBinary (Join-Path $taskRoot 'Backend-Trazabilidad')
   Wait-TaskURL "http://127.0.0.1:$($taskServices[$taskName])/internal/health" @{'X-SOA-Token'=$taskToken}
  }

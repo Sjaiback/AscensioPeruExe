@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -74,7 +75,53 @@ func (a *App) renderPurchaseItemsForm(w http.ResponseWriter, r *http.Request, mo
 	} else {
 		existing, _, _ = a.compraMaterials(code)
 	}
-	a.render(w, r, "compra_form", map[string]any{"Active": "/compras", "Nav": nav("/compras"), "Mode": mode, "R": row, "Codigo": code, "Proveedores": providers, "Monedas": currencies, "Unidades": units, "Hilos": yarns, "Articulos": lines, "HilosExistentes": existing, "FormError": message})
+	returnTo := "/compras/nuevo"
+	if mode == "editar" {
+		returnTo = "/compras/" + url.PathEscape(code) + "/editar"
+	}
+	a.render(w, r, "compra_form", map[string]any{"Active": "/compras", "Nav": nav("/compras"), "Mode": mode, "R": row, "Codigo": code, "Proveedores": providers, "Monedas": currencies, "Unidades": units, "Hilos": yarns, "HilosJSON": mustJSON(yarns), "Articulos": lines, "HilosExistentes": existing, "FormError": message, "ReturnTo": returnTo})
+}
+
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func (a *App) hCompraHilos(w http.ResponseWriter, r *http.Request) {
+	provider := strings.TrimSpace(r.URL.Query().Get("proveedor"))
+	if provider == "" {
+		http.Error(w, "Selecciona un proveedor", http.StatusBadRequest)
+		return
+	}
+	rows, err := qAll(a.db, `SELECT h.codigo_hilo,h.codigo_proveedor,h.nombre,h.medida_original,h.composicion,
+		h.precio_catalogo_min_kg AS precio_min_kg
+		FROM hilos_catalogo h JOIN proveedores p ON p.codigo_proveedor=h.codigo_proveedor
+		WHERE h.codigo_proveedor=? AND p.estado='ACTIVO' ORDER BY h.nombre,h.medida`, provider)
+	if err != nil {
+		http.Error(w, "No se pudieron cargar los hilos", http.StatusInternalServerError)
+		return
+	}
+	type yarnChoice struct {
+		Code        string `json:"codigo_hilo"`
+		Name        string `json:"nombre"`
+		Measure     string `json:"medida_original"`
+		Composition string `json:"composicion"`
+		PriceMin    string `json:"precio_min_kg"`
+	}
+	choices := make([]yarnChoice, 0, len(rows))
+	for _, row := range rows {
+		choices = append(choices, yarnChoice{
+			Code: strVal(row["codigo_hilo"]), Name: strVal(row["nombre"]),
+			Measure: strVal(row["medida_original"]), Composition: strVal(row["composicion"]),
+			PriceMin: strVal(row["precio_min_kg"]),
+		})
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"hilos": choices})
 }
 
 func (a *App) savePurchaseItemsForm(w http.ResponseWriter, r *http.Request, isNew bool) {

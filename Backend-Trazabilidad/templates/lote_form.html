@@ -11,7 +11,7 @@
       <div class="card-body">
         <div class="row g-3">
           <div class="col-md-4">
-            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <label class="form-label fw-semibold">Código</label>
             <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .L.codigo_lote }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
           </div>
           <input type="hidden" name="tipo_lote" value="PRODUCTO_TERMINADO">

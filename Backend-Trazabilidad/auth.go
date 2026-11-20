@@ -137,7 +137,7 @@ func erpPublicPath(path string) bool {
 		return true
 	case strings.HasPrefix(path, "/api/soa/v1/"):
 		return true // RPC interna: la valida el token de servicio
-	case path == "/soa/health", path == "/soa/services", path == "/soa/openapi.json":
+	case path == "/soa/health", path == "/soa/services", strings.HasPrefix(path, "/soa/services/"), path == "/soa/openapi.json":
 		return true
 	case soaOwner(path) == "comercio":
 		return true // tienda y API pública del ecommerce

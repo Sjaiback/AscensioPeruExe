@@ -1,10 +1,10 @@
 # Diseño de inventario de servicios y arquitectura SOA
 
-Ascencio Perú · 16 de octubre de 2026
+Ascencio Perú · 20 de noviembre de 2026
 
 ## Resumen y alcance real
 
-Se implementó una **primera separación operativa por procesos** del ERP/CRM, con siete servicios de negocio, un portal de reportes y un ESB HTTP local. Se conservaron las pantallas y las operaciones existentes. El ESB enruta solicitudes; no posee conexión a la base de datos.
+Se implementó una **separación operativa por procesos** del ERP/CRM, con siete servicios de dominio, un portal, un ESB HTTP local y un proceso dedicado de orquestación. El registro del ESB descubre los destinos configurados y consulta su salud. Se conservaron las pantallas y las operaciones existentes. El ESB y el orquestador no poseen conexión a la base de datos.
 
 **La migración no está terminada:** los servicios de negocio comparten todavía el esquema PostgreSQL `CRM_Ascencio` y el núcleo de código Go. Persisten joins, claves foráneas y transacciones entre dominios. El comercio mantiene su puente SQL entre las dos bases. No debe describirse esta entrega como servicios con persistencia autónoma, separación completa del CRM o ESB con mensajería durable.
 
@@ -25,10 +25,26 @@ Todos los procesos internos escuchan solamente en loopback. El operador utiliza 
 | Personal | 5107 | Trabajadores, cargos, áreas, roles, responsabilidades, permisos e incidentes. GET/POST `/trabajadores/*`, `/roles/*`, `/incidentes/*` | GET `/api/soa/v1/personal/trabajadores` | Estructura organizativa; otros módulos referencian responsables. La API nueva no expone sueldos |
 | Portal/reportes ERP | 5100 | Dashboard existente en `/`; inicia migraciones del esquema antes de levantar los demás servicios | GET `/internal/health` autenticado | Lecturas agregadas del esquema compartido. La composición de reportes todavía usa SQL, no agregación de APIs |
 | Comercio Go | 8080 | Catálogo público, identidad, carrito, checkout, cotizaciones y reclamaciones; publicación protegida | API existente `/api/v1/*`, rutas OAuth y auxiliares | Base comercial `ascencio`, proveedores externos y puente CRM SQL. Aún no separado en servicios comerciales individuales |
-| ESB HTTP ligero | 5000 | Registro, enrutamiento por dominio, mediación de token interno, correlación, timeouts y errores de transporte | GET `/soa/services`, `/soa/health`, `/soa/openapi.json` | Endpoints de servicios; no conecta a PostgreSQL. No hay cola ni persistencia de mensajes |
+| Orquestador de negocio | 5108 | Composición de verificaciones de venta y preparación de producción; no escribe en tablas ni reemplaza las operaciones de Pedidos | POST `/orquestacion/pedidos/validar`; POST `/orquestacion/produccion/verificar` | Consulta CRM, Catálogo, Pedidos e Inventario por contratos REST privados a través del ESB; no conecta a PostgreSQL |
+| ESB HTTP ligero | 5000 | Registro estático configurable por destino, descubrimiento y health probes, enrutamiento por dominio, mediación de token interno, correlación, timeouts y errores de transporte | GET `/soa/services`, `/soa/services/{name}`, `/soa/health`, `/soa/openapi.json` | Endpoints de servicios; no conecta a PostgreSQL. No hay cola ni persistencia de mensajes |
 | Tienda Next.js | 3000 | Interfaz pública y proxy de API; en modo SOA las llamadas se dirigen al ESB | HTML y rutas proxy existentes `/backend-api/*`, `/backend-pages/*`, `/backend-assets/*`, `/backend-integrations/*` | ESB → comercio. No se rediseñaron pantallas |
 
-Los siete dominios son instancias del mismo ejecutable con `SOA_SERVICE` diferente. La frontera HTTP impide que una instancia atienda rutas de otro dominio, aunque comparten código compilado. Esto permite detener/reiniciar un dominio independientemente; **no** permite todavía cambiar su modelo de datos sin coordinar consumidores.
+Los siete dominios son instancias del mismo ejecutable con `SOA_SERVICE` diferente. El orquestador es un proceso separado que no abre conexión a la base de datos. La frontera HTTP impide que una instancia atienda rutas de otro dominio, aunque los dominios de negocio comparten código compilado. Esto permite detener/reiniciar un dominio independientemente; **no** permite todavía cambiar su modelo de datos sin coordinar consumidores.
+
+### Descubrimiento y composición implementados
+
+El ESB actúa como registro estático de destinos: usa `SOA_URL_<SERVICIO>` cuando está configurado y, de lo contrario, el puerto local asignado. `GET /soa/services` lista endpoint, protocolo, rutas y salud; `GET /soa/services/{name}` permite descubrir uno. `/soa/health` conserva la comprobación global. Esto es descubrimiento por configuración con health probes, no registro automático tipo Consul ni balanceador.
+
+El proceso `orquestador` atiende el flujo y consume APIs internas por el mismo ESB; no accede a SQL:
+
+| Proceso de negocio | Secuencia coordinada | Resultado |
+| --- | --- | --- |
+| Validar venta antes de confirmar | CRM verifica cliente → Catálogo verifica cada producto → Inventario consulta unidades terminadas disponibles | `LISTO` u `OBSERVADO`, con el detalle por prenda. Es de solo lectura; no crea el pedido ni reserva stock |
+| Verificar materiales antes de producir | Pedidos consulta estado y líneas → Catálogo devuelve receta y merma en gramos → Inventario calcula gramos disponibles por hilo | `LISTO` u `OBSERVADO`, con gramos requeridos y disponibles. Es de solo lectura; no cambia el pedido ni consume hilo |
+
+Contratos de referencia agregados: `/api/soa/v1/inventario/referencias/stock-productos`, `/api/soa/v1/inventario/referencias/stock-hilos` y `/api/soa/v1/pedidos/referencias/pedido-detalle`. El registro de consumidores autoriza al orquestador solo a estas lecturas y a las referencias CRM/catálogo necesarias.
+
+La orquestación de acciones con efectos —por ejemplo crear pedido, reservar stock, registrar pago o cancelar y compensar— sigue requiriendo comandos idempotentes y una saga durable. No se marca esa atomicidad como implementada.
 
 ## 2. Arquitectura SOA preliminar
 
@@ -48,9 +64,11 @@ flowchart TB
     E --> PE[Pedidos :5105]
     E --> PA[Pagos :5106]
     E --> RH[Personal :5107]
+    E --> OR[Orquestador :5108]
     E --> P[Portal y migraciones :5100]
     E --> WEB[Comercio Go :8080]
     CA -->|Publicación HTTP vía ESB| E
+    OR -->|Consultas de negocio REST/JSON| E
     CR -. SQL .-> DB[(CRM_Ascencio compartida)]
     CA -. SQL .-> DB
     IN -. SQL .-> DB
@@ -108,7 +126,7 @@ flowchart LR
 
 ### Contratos implementados
 
-Archivo ejecutable: [`soa-openapi.json`](../Backend-Trazabilidad/contracts/soa-openapi.json). Disponible localmente en `/soa/openapi.json`. OpenAPI 3.1 describe ocho operaciones JSON de negocio y dos de operación. Es un contrato inicial: los DTO tienen los campos siguientes; los esquemas detallados por DTO y los comandos REST quedan pendientes.
+Archivo base: [`soa-openapi.json`](../Backend-Trazabilidad/contracts/soa-openapi.json). Disponible localmente en `/soa/openapi.json`. El documento OpenAPI 3.1 se amplía al servirlo con las referencias privadas, el descubrimiento del ESB y los dos flujos del orquestador. Los esquemas de algunos DTO de consulta siguen siendo preliminares; los comandos de negocio con efectos aún deben formalizarse.
 
 | Recurso JSON | Campos de cada fila |
 | --- | --- |
@@ -166,19 +184,34 @@ El arranque compila el código, ejecuta pruebas ERP, inicia primero el portal/mi
 - ERP/ESB: `http://localhost:5000`.
 - Web: `http://localhost:3000/es`.
 - Salud: `http://localhost:5000/soa/health`.
-- Registro: `http://localhost:5000/soa/services`.
+- Descubrimiento y estado: `http://localhost:5000/soa/services` o `http://localhost:5000/soa/services/crm`.
 - Contrato: `http://localhost:5000/soa/openapi.json`.
 - Ejemplo: `http://localhost:5000/api/soa/v1/inventario/trazabilidad/DEMO-LOT-PT-001`.
+- Validar cliente, producto y stock antes de una venta (sesión ERP requerida):
+
+```powershell
+Invoke-RestMethod 'http://localhost:5000/orquestacion/pedidos/validar' -Method Post -WebSession $session -ContentType 'application/json' -Body '{"codigo_cliente":"CLI-001","items":[{"codigo_producto":"PON-001","cantidad":1}]}'
+```
+
+- Revisar un pedido confirmado contra su receta y stock de hilos:
+
+```powershell
+Invoke-RestMethod 'http://localhost:5000/orquestacion/produccion/verificar' -Method Post -WebSession $session -ContentType 'application/json' -Body '{"codigo_pedido":"PED-001"}'
+```
+
+Ambas respuestas incluyen `process`, `status`, los dominios consultados y el `request_id` correlacionable en el log del ESB. Son validaciones de solo lectura.
 
 **Seguridad:** el ERP sigue siendo solo local; los procesos internos usan loopback y token. El token de servicio no sustituye login/RBAC del operador. No abrir puertos a Internet. Comercio mantiene su configuración de escucha anterior; requiere revisión de red antes de cualquier despliegue.
 
 ## 5. Verificación y próximos hitos
 
-Pruebas automatizadas añadidas: asignación de rutas a dominios; rechazo de rutas ajenas y token incorrecto; preservación de método/query/redirección; correlación; no filtración de token a comercio; respuesta 503 ante proceso caído; validez JSON y cobertura de rutas en OpenAPI; bloqueo de destinos externos; formularios con origen válido y rechazo de origen externo; delegación de autenticación comercial.
+Pruebas automatizadas añadidas: asignación de rutas a dominios; rechazo de rutas ajenas y token incorrecto; preservación de método/query/redirección; correlación; no filtración de token a comercio; respuesta 503 ante proceso caído; descubrimiento de servicios; cobertura de contratos OpenAPI; bloqueo de destinos externos; formularios con origen válido y rechazo de origen externo; delegación de autenticación comercial. Pruebas de integración del orquestador recorren el enrutamiento HTTP del ESB y simulan las fronteras de CRM, Catálogo, Pedidos e Inventario; no insertan pedidos ni alteran inventario.
 
-Pruebas locales de lectura: salud de nueve destinos, siete listados JSON, trazabilidad DEMO y pantallas ERP. Se comprobó el proxy de la tienda a través del ESB; paginación inválida devuelve 400, inventario inexistente 404, acceso directo al CRM sin token 401 y publicación comercial sin credencial 401. No se generaron nuevas compras, pagos ni recepciones reales para verificar esta migración.
+Pruebas locales de lectura anteriores: salud de nueve destinos, siete listados JSON, trazabilidad DEMO y pantallas ERP. Se comprobó el proxy de la tienda a través del ESB; paginación inválida devuelve 400, inventario inexistente 404, acceso directo al CRM sin token 401 y publicación comercial sin credencial 401. No se generaron nuevas compras, pagos ni recepciones reales para verificar esta migración.
 
-Las pruebas Go convencionales pasaron. La comprobación adicional con `-race` no pudo ejecutarse en este entorno porque Go requiere CGO habilitado para ese modo; no se presenta como prueba superada.
+El stock comercial ya tiene un recorrido entre Tienda y ERP: el checkout descuenta unidades dentro de su transacción; el puente durable importa el pedido y registra la reserva en `stock_productos`; cancelar libera la reserva y despachar la cierra sin descontarla dos veces. Las escrituras son idempotentes por pedido e ítem. El catálogo marca entre una y tres unidades como «Últimas unidades». El detalle operativo y la demostración están en [`docs/FLUJO-STOCK-COMERCIAL.md`](FLUJO-STOCK-COMERCIAL.md). La prueba de integración con bases aisladas requiere los DSN de prueba y no se ejecutó en este entorno.
+
+Las pruebas de ESB, descubrimiento, orquestación y páginas ERP pasan con `go test ./...`; la compilación de ambos servicios también pasa. El build de producción de Next.js pasa. La prueba del puente de compra contra bases aisladas queda condicionada a configurar los DSN de prueba; no se conectó ni alteró una base de producción durante esta verificación. La comprobación `-race` no se ejecutó.
 
 Hitos pendientes, en orden:
 

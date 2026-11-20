@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 func (a *App) hComprasList(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +35,14 @@ func (a *App) hComprasList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) hCompraNuevoForm(w http.ResponseWriter, r *http.Request) {
-	a.renderPurchaseItemsForm(w, r, "nuevo", map[string]any{"estado": "PENDIENTE", "moneda_codigo": "USD"}, nil, "")
+	row := map[string]any{"estado": "PENDIENTE", "moneda_codigo": "USD"}
+	if code := strings.TrimSpace(r.URL.Query().Get("proveedor")); code != "" {
+		var exists bool
+		if err := a.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM proveedores WHERE codigo_proveedor=?)`, code).Scan(&exists); err == nil && exists {
+			row["codigo_proveedor"] = code
+		}
+	}
+	a.renderPurchaseItemsForm(w, r, "nuevo", row, nil, "")
 }
 
 func (a *App) hCompraNuevoSave(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +108,12 @@ func (a *App) hCompraEditForm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		redirectMsg(w, r, "/compras", "Compra no encontrada", "danger")
 		return
+	}
+	if selected := strings.TrimSpace(r.URL.Query().Get("proveedor")); selected != "" {
+		var exists bool
+		if e := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM proveedores WHERE codigo_proveedor=?)`, selected).Scan(&exists); e == nil && exists {
+			row["codigo_proveedor"] = selected
+		}
 	}
 	items, err := qAll(db, "SELECT categoria,descripcion,cantidad,unidad_codigo,precio_unitario FROM compra_articulos_detalle WHERE codigo_compra=? ORDER BY id", id)
 	if err != nil {

@@ -67,7 +67,7 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 	}
 	stockComercial := 0.0
 	_ = db.QueryRow(`SELECT COALESCE(unidades_disponibles,0) FROM stock_productos WHERE codigo_producto=?`, id).Scan(&stockComercial)
-	costoMateriales, costoCompleto, _ := a.garmentMaterialCost(id)
+	costoMateriales, costoMaterialesMax, costoCompleto, _ := a.garmentMaterialCost(id)
 
 	data := map[string]any{
 		"Active":          "/productos",
@@ -84,7 +84,7 @@ func (a *App) hProductoPublicarForm(w http.ResponseWriter, r *http.Request) {
 		"PrevSlug":        prevSlug,
 		"PrevEstado":      prevEstado,
 		"StockComercial":  stockComercial,
-		"CostoMateriales": costoMateriales, "CostoMaterialesCompleto": costoCompleto,
+		"CostoMateriales": costoMateriales, "CostoMaterialesMax": costoMaterialesMax, "CostoMaterialesCompleto": costoCompleto,
 	}
 	a.render(w, r, "producto_publicar", data)
 }
@@ -223,6 +223,14 @@ func (a *App) hProductoPublicarSave(w http.ResponseWriter, r *http.Request) {
 		id, outcome.Slug, price, estado, endpoint)
 	if err != nil {
 		redirectMsg(w, r, fmt.Sprintf("/productos/%s", id), "Publicado, pero no se pudo guardar el registro local", "warning")
+		return
+	}
+	// El stock definido al publicar es el mismo saldo inicial/comercial que
+	// maneja el ERP. Las reservas existentes se conservan.
+	if _, err = db.Exec(`INSERT INTO stock_productos(codigo_producto,unidades_disponibles)
+		VALUES(?,?) ON CONFLICT(codigo_producto) DO UPDATE SET
+		unidades_disponibles=excluded.unidades_disponibles,actualizado_el=now()`, id, stock); err != nil {
+		redirectMsg(w, r, fmt.Sprintf("/productos/%s", id), "Publicado, pero no se pudo sincronizar el stock del ERP", "warning")
 		return
 	}
 

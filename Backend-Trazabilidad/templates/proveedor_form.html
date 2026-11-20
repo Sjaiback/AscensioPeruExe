@@ -10,17 +10,19 @@
       <div class="card-header">Datos generales</div>
       <div class="card-body">
         <div class="row g-3">
-          <div class="col-md-3">
-            <label class="form-label fw-semibold">Código</label>
-            <input type="text" name="codigo_proveedor" value="{{ if eq .Mode "editar" }}{{ .P.codigo_proveedor }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" {{ if eq .Mode "editar" }}readonly{{ end }}>
+          <input type="hidden" name="return_to" value="{{ .ReturnTo }}">
+          <div class="col-md-4">
+            <label class="form-label">RUC / Documento *</label>
+            <input type="text" id="supplier-document" name="ruc_documento" value="{{ if eq .Mode "editar" }}{{ .P.ruc_documento }}{{ end }}" class="form-control" inputmode="numeric" autocomplete="off" required aria-describedby="supplier-lookup-status">
+            <div id="supplier-lookup-status" class="form-text" role="status" aria-live="polite">Ingresa el documento; al salir del campo se completarán los datos disponibles.</div>
           </div>
           <div class="col-md-5">
             <label class="form-label">Razón Social / Nombres *</label>
-            <input type="text" name="razon_social_nombres" value="{{ if eq .Mode "editar" }}{{ .P.razon_social_nombres }}{{ end }}" class="form-control" required>
+            <input type="text" id="supplier-name" name="razon_social_nombres" value="{{ if eq .Mode "editar" }}{{ .P.razon_social_nombres }}{{ end }}" class="form-control" required>
           </div>
-          <div class="col-md-4">
-            <label class="form-label">RUC / Documento</label>
-            <input type="text" name="ruc_documento" value="{{ if eq .Mode "editar" }}{{ .P.ruc_documento }}{{ end }}" class="form-control">
+          <div class="col-12">
+            <label class="form-label">Domicilio fiscal</label>
+            <input type="text" id="supplier-address" name="direccion_fiscal" value="{{ if eq .Mode "editar" }}{{ .P.direccion_fiscal }}{{ end }}" class="form-control" autocomplete="street-address">
           </div>
           <div class="col-md-3">
             <label class="form-label">Tipo de Proveedor</label>
@@ -82,4 +84,48 @@
     <a class="btn btn-outline-secondary" href="/proveedores">Cancelar</a>
   </div>
 </form>
+<script>
+(() => {
+  const documentInput = document.getElementById('supplier-document');
+  const nameInput = document.getElementById('supplier-name');
+  const addressInput = document.getElementById('supplier-address');
+  const status = document.getElementById('supplier-lookup-status');
+  if (!documentInput || !status) return;
+  let lastLookedUp = '';
+  let inFlightNumber = '';
+  let controller;
+  const lookup = async () => {
+    const number = documentInput.value.trim().replace(/\D/g, '');
+    if (!number || number === lastLookedUp || number === inFlightNumber) return;
+    if (number.length !== 8 && number.length !== 11) {
+      status.textContent = 'Documento ingresado. Completa los datos manualmente si no es DNI o RUC peruano.';
+      return;
+    }
+    controller?.abort();
+    controller = new AbortController();
+    inFlightNumber = number;
+    status.textContent = 'Consultando documento…';
+    try {
+      const response = await fetch('/proveedores/consultar-documento', {
+        method: 'POST', credentials: 'same-origin', signal: controller.signal,
+        headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+        body: new URLSearchParams({number})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'No se encontraron datos.');
+      if (result.name && !nameInput.value.trim()) nameInput.value = result.name;
+      if (result.address && !addressInput.value.trim()) addressInput.value = result.address;
+      lastLookedUp = number;
+      status.textContent = result.name || result.address ? 'Datos cargados. Puedes revisarlos y editarlos.' : 'No hay datos adicionales para completar.';
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      status.textContent = error.message || 'No se pudo consultar. Puedes completar los datos manualmente.';
+    } finally {
+      if (inFlightNumber === number) inFlightNumber = '';
+    }
+  };
+  documentInput.addEventListener('blur', lookup);
+  documentInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); lookup(); nameInput.focus(); } });
+})();
+</script>
 {{ end }}

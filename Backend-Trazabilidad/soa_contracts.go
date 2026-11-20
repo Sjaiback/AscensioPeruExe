@@ -33,6 +33,21 @@ func soaContractDocument() ([]byte, error) {
 			"responses": map[string]any{"200": map[string]any{"$ref": "#/components/responses/Page"}, "400": map[string]any{"description": "Filtro o paginación inválidos"}, "401": map[string]any{"description": "Credencial inválida"}, "403": map[string]any{"description": "Consumidor no autorizado"}, "503": map[string]any{"$ref": "#/components/responses/Unavailable"}},
 		}}
 	}
+	jsonItems := map[string]any{"type": "array", "minItems": 1, "maxItems": 30, "items": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"codigo_producto": map[string]any{"type": "string", "minLength": 1, "maxLength": 128}, "cantidad": map[string]any{"type": "integer", "minimum": 1, "maximum": 10000}}, "required": []string{"codigo_producto", "cantidad"}}}
+	paths["/orquestacion/pedidos/validar"] = map[string]any{"post": map[string]any{
+		"operationId": "orchestrateSaleAvailability", "summary": "Orquesta validación de venta entre CRM, Catálogo e Inventario",
+		"description": "Consulta al cliente en CRM, verifica productos en Catálogo y unidades disponibles en Inventario. Solo lectura; no crea el pedido ni reserva existencias.",
+		"requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"codigo_cliente": map[string]any{"type": "string", "minLength": 1, "maxLength": 128}, "items": jsonItems}, "required": []string{"codigo_cliente", "items"}}}}},
+		"responses":   map[string]any{"200": map[string]any{"description": "Resultado de las comprobaciones de CRM, catálogo e inventario"}, "400": map[string]any{"description": "JSON inválido"}, "422": map[string]any{"description": "Datos de solicitud inválidos"}, "503": map[string]any{"$ref": "#/components/responses/Unavailable"}},
+	}}
+	paths["/orquestacion/produccion/verificar"] = map[string]any{"post": map[string]any{
+		"operationId": "orchestrateProductionReadiness", "summary": "Orquesta preparación de producción entre Pedidos, Catálogo e Inventario",
+		"description": "Consulta el pedido y sus líneas, calcula hilo útil más merma desde la receta del catálogo y comprueba gramos disponibles en Inventario. Solo lectura; no cambia el estado ni descuenta materiales.",
+		"requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"codigo_pedido": map[string]any{"type": "string", "minLength": 1, "maxLength": 128}}, "required": []string{"codigo_pedido"}}}}},
+		"responses":   map[string]any{"200": map[string]any{"description": "Resultado de las comprobaciones de pedido, receta y materiales"}, "400": map[string]any{"description": "JSON inválido"}, "404": map[string]any{"description": "Pedido inexistente"}, "422": map[string]any{"description": "Datos de solicitud inválidos"}, "503": map[string]any{"$ref": "#/components/responses/Unavailable"}},
+	}}
+	paths["/soa/services/{name}"] = map[string]any{"get": map[string]any{"operationId": "discoverService", "summary": "Descubre un servicio registrado y comprueba su salud", "parameters": []any{map[string]any{"name": "name", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}}, "responses": map[string]any{"200": map[string]any{"description": "Endpoint, protocolo, rutas y estado"}, "404": map[string]any{"description": "Servicio no registrado"}}}}
+	paths["/soa/services"] = map[string]any{"get": map[string]any{"operationId": "discoverServices", "summary": "Lista los servicios registrados y comprueba sus endpoints", "responses": map[string]any{"200": map[string]any{"description": "Registro de endpoints y estado de salud"}}}}
 	fields := map[string]any{}
 	for _, name := range []string{"command_id", "codigo_compra", "codigo_hilo", "codigo_proveedor", "cantidad_kg", "codigo_ubicacion", "color", "lote_proveedor"} {
 		fields[name] = map[string]any{"type": "string"}
@@ -55,7 +70,7 @@ func soaContractDocument() ([]byte, error) {
 
 func referenceConsumers(resource string) []string {
 	result := []string{}
-	for _, service := range []string{"crm", "catalogo", "inventario", "compras", "pedidos", "pagos", "personal", "portal"} {
+	for _, service := range []string{"crm", "catalogo", "inventario", "compras", "pedidos", "pagos", "personal", "portal", "orquestador"} {
 		if soaReferenceAllowed(resource, service) {
 			result = append(result, service)
 		}

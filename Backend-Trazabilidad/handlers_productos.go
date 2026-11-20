@@ -172,7 +172,7 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		FROM producto_composicion pc
 		LEFT JOIN materias_primas mp ON mp.codigo_materia=pc.codigo_materia
 		WHERE pc.codigo_producto=? ORDER BY pc.porcentaje DESC`, id)
-	costoMateriales, costoCompleto, _ := a.garmentMaterialCost(id)
+	costoMateriales, costoMaterialesMax, costoCompleto, _ := a.garmentMaterialCost(id)
 	ficha, _ := qOne(db, `SELECT ft.*, COALESCE(up.nombre,'') AS unidad_peso_nombre
 		FROM producto_ficha_tecnica ft
 		LEFT JOIN unidades_medida up ON up.codigo=ft.unidad_peso
@@ -209,7 +209,7 @@ func (a *App) hProductoDetail(w http.ResponseWriter, r *http.Request) {
 		"CodigosCliente": codigosCliente, "Documentos": documentos,
 		"Proveedores": proveedores, "ClientesInteres": clientesInteres,
 		"Publicado": publicado, "SlugTienda": slugTienda, "EstadoPub": estadoPub,
-		"CostoMateriales": costoMateriales, "CostoMaterialesCompleto": costoCompleto,
+		"CostoMateriales": costoMateriales, "CostoMaterialesMax": costoMaterialesMax, "CostoMaterialesCompleto": costoCompleto,
 	}
 	data["FibrasCalculadas"], _ = a.garmentFibers(id)
 	data["WebStock"], _ = qOne(db, `SELECT * FROM web_catalogo_snapshot WHERE codigo_producto=?`, id)

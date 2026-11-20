@@ -77,6 +77,50 @@ func TestSOABusRoutesAndMediates(t *testing.T) {
 	}
 }
 
+func TestSOAServiceDiscoveryRegistryAndLookup(t *testing.T) {
+	token := strings.Repeat("d", 40)
+	crm := httptest.NewServer(soaBoundary("crm", token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/health" {
+			t.Errorf("unexpected health path %s", r.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+	})))
+	defer crm.Close()
+	target, _ := url.Parse(crm.URL)
+	h := newSOABus(token, map[string]*url.URL{"crm": target})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/soa/services/crm", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("lookup status=%d body=%s", w.Code, w.Body.String())
+	}
+	var service map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &service); err != nil {
+		t.Fatal(err)
+	}
+	if service["name"] != "crm" || service["protocol"] != "HTTP/REST" || service["status"] != "healthy" {
+		t.Fatalf("unexpected discovery record: %#v", service)
+	}
+	contractBytes, err := soaContractDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contract map[string]any
+	if err := json.Unmarshal(contractBytes, &contract); err != nil {
+		t.Fatal(err)
+	}
+	paths := contract["paths"].(map[string]any)
+	for _, path := range []string{"/orquestacion/pedidos/validar", "/orquestacion/produccion/verificar", "/soa/services", "/soa/services/{name}", "/api/soa/v1/inventario/referencias/stock-hilos"} {
+		if _, ok := paths[path]; !ok {
+			t.Errorf("missing generated SOA contract %s", path)
+		}
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/soa/services/unknown", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("unknown service status=%d", w.Code)
+	}
+}
+
 func TestSOABusFailureAndContract(t *testing.T) {
 	up := httptest.NewServer(http.NotFoundHandler())
 	u, _ := url.Parse(up.URL)

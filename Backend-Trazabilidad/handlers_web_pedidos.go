@@ -74,15 +74,13 @@ func (a *App) hWebPedidoEstado(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/pedidos/"+id, "No se puede retroceder el seguimiento del pedido.", "warning")
 		return
 	}
-	// El stock comercial se reserva al confirmar, se libera al cancelar y se
-	// descuenta definitivamente al despachar. La trazabilidad de lotes/hilos
-	// sigue su propio flujo y no se mezcla con estas unidades terminadas.
+	// El pedido web ya reserva stock al llegar desde checkout. El ERP refleja
+	// aquí esa reserva, la libera al cancelar y la cierra al despachar. La
+	// trazabilidad de lotes/hilos sigue su propio flujo.
 	if state == "CANCELADO" {
-		if ranks[current] >= ranks["CONFIRMADO"] {
-			if err = adjustWebOrderProductStock(tx, id, "release"); err != nil {
-				redirectMsg(w, r, "/pedidos/"+id, "No se pudo liberar el stock reservado: "+err.Error(), "danger")
-				return
-			}
+		if err = adjustWebOrderProductStock(tx, id, "release"); err != nil {
+			redirectMsg(w, r, "/pedidos/"+id, "No se pudo liberar el stock reservado: "+err.Error(), "danger")
+			return
 		}
 	} else {
 		if ranks[state] >= ranks["CONFIRMADO"] && ranks[current] < ranks["CONFIRMADO"] {

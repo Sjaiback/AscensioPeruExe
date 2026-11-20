@@ -29,6 +29,7 @@ func parseTemplates() (*TemplateMap, error) {
 		"lower":    strings.ToLower,
 		"upper":    strings.ToUpper,
 		"money":    moneyFmt,
+		"price":    priceFmt,
 		"datef":    dateFmt,
 		"dateTf":   dateTimeFmt,
 		"statusBG": statusBadge,
@@ -184,6 +185,17 @@ func moneyFmt(v any) string {
 	default:
 		return fmt.Sprintf("%v", v)
 	}
+}
+
+func priceFmt(v any) string {
+	if v == nil {
+		return "—"
+	}
+	n, err := strconv.ParseFloat(strVal(v), 64)
+	if err != nil {
+		return strVal(v)
+	}
+	return fmt.Sprintf("%.2f", n)
 }
 
 func lowStock(v any) bool {

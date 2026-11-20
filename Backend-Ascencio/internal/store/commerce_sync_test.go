@@ -90,6 +90,16 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err = s.syncCatalog(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Mimic ERP publication: the available units configured there are the
+	// starting stock mirrored by the ecommerce catalog.
+	if _, err = crm.Exec(ctx, `INSERT INTO stock_productos(codigo_producto,unidades_disponibles)
+		SELECT codigo_producto,stock_disponible FROM web_catalogo_snapshot
+		ON CONFLICT(codigo_producto) DO UPDATE SET unidades_disponibles=EXCLUDED.unidades_disponibles`); err != nil {
+		t.Fatal(err)
+	}
 	buyer := Buyer{CheckoutKey: "commerce-test-checkout", BuyerName: "Cliente de prueba", BuyerEmail: "commerce@example.invalid", BuyerPhone: "999000000", DocumentNumber: "00000000", Region: "Prueba", City: "Prueba", Address: "Dirección de prueba", ShippingAgency: "Shalom", PaymentMethod: "transferencia"}
 	buyer.DeliveryMethod = "delivery"
 	order, err := s.CreateCheckoutOrder(ctx, map[string]int{"prenda-prueba": 1}, "PE", buyer, "127.0.0.1", "test", true, "es")
@@ -129,6 +139,13 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 	shop.QueryRow(ctx, `SELECT stock FROM products`).Scan(&stock)
 	if stock != 1 {
 		t.Fatalf("Reservation failed: %d", stock)
+	}
+	var available, reserved float64
+	if err = crm.QueryRow(ctx, `SELECT unidades_disponibles,unidades_reservadas FROM stock_productos`).Scan(&available, &reserved); err != nil {
+		t.Fatal(err)
+	}
+	if available != 1 || reserved != 1 {
+		t.Fatalf("ERP stock not reserved on web checkout import: available %.0f reserved %.0f", available, reserved)
 	}
 	// Regression: an ERP order that still holds its lines but lost the web_pedidos mirror
 	// must re-sync instead of failing forever on pedido_detalle_pkey.
@@ -181,6 +198,12 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 	shop.QueryRow(ctx, `SELECT stock FROM products`).Scan(&stock)
 	if stock != 2 {
 		t.Fatalf("Cancellation released incorrect stock: %d", stock)
+	}
+	if err = crm.QueryRow(ctx, `SELECT unidades_disponibles,unidades_reservadas FROM stock_productos`).Scan(&available, &reserved); err != nil {
+		t.Fatal(err)
+	}
+	if available != 2 || reserved != 0 {
+		t.Fatalf("ERP stock not released on cancellation: available %.0f reserved %.0f", available, reserved)
 	}
 	crm.QueryRow(ctx, `SELECT count(*) FROM clientes`).Scan(&count)
 	if count != 1 {

@@ -5,8 +5,7 @@
 {{ if .Error }}<div class="alert alert-danger" role="alert">{{ .Error }}</div>{{ end }}
 <form method="post" id="client-profile-form" class="row g-3">
 <div class="col-12"><div class="card"><div class="card-header">Perfil de cliente</div><div class="card-body row g-3">
-<div class="col-md-4"><label class="form-label">Código automático</label><input class="form-control" value="{{ .C.codigo_cliente }}" readonly></div>
-<div class="col-md-8"><label for="perfil_cliente" class="form-label">Perfil *</label>
+<div class="col-12"><label for="perfil_cliente" class="form-label">Perfil *</label>
 <select id="perfil_cliente" name="perfil_cliente" class="form-select" required {{ if eq .Mode "editar" }}disabled{{ end }}>
 <option value="B2C" {{ if eq (strval .C.perfil_cliente) "B2C" }}selected{{ end }}>Particular · B2C</option>
 <option value="B2B" {{ if eq (strval .C.perfil_cliente) "B2B" }}selected{{ end }}>Empresa · B2B</option></select>

@@ -10,10 +10,6 @@
       <div class="card-header">Identifica la prenda</div>
       <div class="card-body">
         <div class="row g-3">
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">Código (autogenerado)</label>
-            <input type="text" name="codigo" value="{{ if eq .Mode "editar" }}{{ .P.codigo_producto }}{{ else }}{{ .Codigo }}{{ end }}" placeholder="Se genera según la categoría" class="form-control" readonly>
-          </div>
           <div class="col-md-8">
             <label class="form-label">Nombre comercial *</label>
             <input type="text" name="nombre_comercial" value="{{ if eq .Mode "editar" }}{{ .P.nombre_comercial }}{{ end }}" class="form-control" required>
@@ -58,7 +54,6 @@
           <div class="col-md-4">
             <label class="form-label">Unidades listas para vender</label>
             <input type="number" name="stock_inicial" value="{{ .Stock }}" class="form-control" min="0" step="1">
-            <div class="form-text">Stock comercial, separado de lotes y trazabilidad.</div>
           </div>
           <div class="col-md-6">
             <label class="form-label">Subcategoría / Colección</label>
@@ -81,59 +76,9 @@
             <input type="date" name="fecha_alta" value="{{ if eq .Mode "editar" }}{{ datef .P.fecha_alta }}{{ end }}" class="form-control">
           </div>
         </div>
-        <div class="form-text mt-3">El código y el SKU interno se generan automáticamente a partir de la categoría.</div>
       </div>
     </div>
 
-    <details class="card mt-3">
-      <summary class="card-header">Datos técnicos opcionales</summary>
-      <div class="card-body">
-        <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label">Título / Calibre hilo</label>
-            <input type="text" name="titulo_calibre_hilo" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.titulo_calibre_hilo }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Tejido / Estructura</label>
-            <input type="text" name="tejido_estructura" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.tejido_estructura }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Color / Variante</label>
-            <input type="text" name="color_variante" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.color_variante }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Dimensiones / Medidas</label>
-            <input type="text" name="dimensiones_medidas" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.dimensiones_medidas }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Peso referencial</label>
-            <input type="number" name="peso_referencial" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.peso_referencial }}{{ end }}" class="form-control" step="0.01" min="0">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Unidad peso</label>
-            <select name="unidad_peso" class="form-select">
-              <option value="">--</option>
-              {{ $up := strval .Ficha.unidad_peso }}
-              {{ range .Unidades }}
-                <option value="{{ .Value }}" {{ if eq .Value $up }}selected{{ end }}>{{ .Label }}</option>
-              {{ end }}
-            </select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Acabados</label>
-            <input type="text" name="acabados" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.acabados }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Empaque</label>
-            <input type="text" name="empaque" value="{{ if eq .Mode "editar" }}{{ strval .Ficha.empaque }}{{ end }}" class="form-control">
-          </div>
-          <div class="col-12">
-            <label class="form-label">Especificaciones de calidad</label>
-            <textarea name="especificaciones_calidad" class="form-control" rows="2">{{ if eq .Mode "editar" }}{{ strval .Ficha.especificaciones_calidad }}{{ end }}</textarea>
-          </div>
-        </div>
-      </div>
-    </details>
   </div>
 
   <div class="col-md-4">

@@ -20,7 +20,7 @@ export function ProductCard({product,onRestricted}:{product:Product;onRestricted
     <div className="product-card-media">
       {product.public?<Link href={`/catalogo/${product.slug}`} aria-label={`${t('view')} ${product.name}`}><Image src={product.image} fill sizes="(max-width:720px) 100vw, 33vw" alt={product.name}/></Link>:<button onClick={onRestricted} aria-label={t('unlock')}><Image src={product.image} fill sizes="(max-width:720px) 100vw, 33vw" alt=""/><span className="restricted-veil"><LockKeyhole size={24} strokeWidth={1.2}/>{t('private')}</span></button>}
       {product.badge&&<span className="product-badge">{product.badge}</span>}
-      {typeof product.stock==='number' && product.stock>0 && product.stock<=5 && <span className="product-stock-alert">{locale==='es'?`Últimas ${product.stock} unidades`:`Only ${product.stock} left`}</span>}
+      {typeof product.stock==='number' && product.stock>0 && product.stock<=3 && <span className="product-stock-alert">{locale==='es'?`Últimas ${product.stock} unidades`:`Only ${product.stock} left`}</span>}
       <button className={`quick-add ${added?'is-added':''}`} onClick={quickAdd} disabled={product.stock===0} aria-label={`${t('add')} ${product.name}`}>{added?<Check size={17}/>:<Plus size={17}/>}<span>{added?t('added'):product.public?t('add'):t('unlock')}</span></button>
     </div>
     <div className="product-card-info"><h2>{product.name}</h2><strong>{product.public?money.format(product.price):t('onRequest')}</strong></div>

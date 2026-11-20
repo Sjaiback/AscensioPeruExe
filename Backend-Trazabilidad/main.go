@@ -26,6 +26,12 @@ func main() {
 	if service != "" && len(os.Getenv("SOA_INTERNAL_TOKEN")) < 32 {
 		log.Fatal("SOA_INTERNAL_TOKEN requiere al menos 32 caracteres")
 	}
+	if service == "orquestador" {
+		if err := runSOAOrchestrator(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("Configura DATABASE_URL para conectar el ERP; no se utilizan credenciales incorporadas.")
@@ -84,6 +90,7 @@ func main() {
 	mux.HandleFunc("GET /assets/composition-editor.js", serveCompositionEditor)
 	mux.HandleFunc("POST /api/erp/voice", app.hERPVoice)
 	mux.HandleFunc("POST /api/erp/chat", app.hERPChat)
+	mux.HandleFunc("POST /api/erp/live-token", app.hGeminiLiveToken)
 
 	// ── Acceso ──
 	mux.HandleFunc("GET /login", app.hLoginForm)
@@ -137,6 +144,7 @@ func main() {
 	mux.HandleFunc("GET /proveedores", app.hProveedoresList)
 	mux.HandleFunc("GET /proveedores/nuevo", app.hProveedorNuevoForm)
 	mux.HandleFunc("POST /proveedores/nuevo", app.hProveedorNuevoSave)
+	mux.HandleFunc("POST /proveedores/consultar-documento", app.hProveedorDocumentLookup)
 	mux.HandleFunc("GET /proveedores/{id}", app.hProveedorDetail)
 	mux.HandleFunc("GET /proveedores/{id}/editar", app.hProveedorEditForm)
 	mux.HandleFunc("POST /proveedores/{id}/editar", app.hProveedorEditSave)
@@ -184,6 +192,7 @@ func main() {
 	mux.HandleFunc("POST /lotes/{id}/eliminar", app.hLoteDelete)
 
 	// ── Compras ──
+	mux.HandleFunc("GET /compras/hilos", app.hCompraHilos)
 	mux.HandleFunc("GET /inventario", app.hInventario)
 	mux.HandleFunc("GET /inventario/{id}", app.hHiloDetail)
 	mux.HandleFunc("POST /inventario/lotes/{id}/salida", app.hHiloSalida)
@@ -228,4 +237,19 @@ func main() {
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func runSOAOrchestrator() error {
+	token := os.Getenv("SOA_INTERNAL_TOKEN")
+	services, err := newSOAServiceClient("orquestador", os.Getenv("SOA_ESB_URL"), token)
+	if err != nil {
+		return err
+	}
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = soaPorts["orquestador"]
+	}
+	log.Printf("Orquestador de negocio en 127.0.0.1:%s; dependencias vía ESB", port)
+	server := &http.Server{Addr: net.JoinHostPort("127.0.0.1", port), Handler: newSOAOrchestratorHandler(token, services), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
+	return server.ListenAndServe()
 }

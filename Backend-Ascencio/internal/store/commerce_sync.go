@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS web_pedidos(
  envio NUMERIC(12,2) NOT NULL,total NUMERIC(12,2) NOT NULL,seguimiento TEXT NOT NULL DEFAULT '',sincronizado_el TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS web_integracion_estado(id INT PRIMARY KEY CHECK(id=1),ultimo_exito TIMESTAMPTZ NOT NULL);
 ALTER TABLE web_pedidos ADD COLUMN IF NOT EXISTS seguimiento_solicitado TEXT;
+CREATE TABLE IF NOT EXISTS stock_productos(
+ codigo_producto TEXT PRIMARY KEY REFERENCES productos(codigo_producto),
+ unidades_disponibles NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK(unidades_disponibles>=0),
+ unidades_reservadas NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK(unidades_reservadas>=0),
+ actualizado_el TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS stock_producto_movimientos(
+ id BIGSERIAL PRIMARY KEY,codigo_pedido TEXT NOT NULL,item INT NOT NULL,
+ codigo_producto TEXT NOT NULL REFERENCES productos(codigo_producto),
+ tipo TEXT NOT NULL CHECK(tipo IN('RESERVA','LIBERACION','DESPACHO')),
+ cantidad NUMERIC(12,2) NOT NULL CHECK(cantidad>0),creado_el TIMESTAMPTZ NOT NULL DEFAULT now(),
+ UNIQUE(codigo_pedido,item,tipo));
 `
 
 func (s *Store) MigrateCommerceCRM(ctx context.Context) error {
@@ -330,7 +341,174 @@ func (s *Store) syncOrder(ctx context.Context, id int64) error {
 			}
 		}
 	}
+	// El checkout ya descontó estas unidades del saldo vendible de la tienda.
+	// El ERP refleja la reserva al importar cualquier estado activo, incluso
+	// mientras el pago sigue pendiente. Las llamadas son idempotentes.
+	if o.status == "cancelado" {
+		if previousWeb != "" && previousWeb != o.status {
+			if err = releaseImportedWebOrder(ctx, tx, o.code); err != nil {
+				return fmt.Errorf("release canceled web order stock: %w", err)
+			}
+		}
+	} else {
+		if err = reserveImportedWebOrder(ctx, tx, o.code); err != nil {
+			return fmt.Errorf("reserve web order stock: %w", err)
+		}
+		if o.status == "enviado" || o.status == "entregado" {
+			if err = dispatchImportedWebOrder(ctx, tx, o.code); err != nil {
+				return fmt.Errorf("dispatch web order stock: %w", err)
+			}
+		}
+	}
 	return tx.Commit(ctx)
+}
+
+// These small SQL helpers mirror the ERP's idempotent stock movements inside
+// the same transaction that imports the web order and its detail lines.
+func reserveImportedWebOrder(ctx context.Context, tx pgx.Tx, order string) error {
+	rows, err := tx.Query(ctx, `SELECT item,codigo_producto,cantidad FROM pedido_detalle WHERE codigo_pedido=$1 ORDER BY item`, order)
+	if err != nil {
+		return err
+	}
+	type line struct {
+		item    int
+		product string
+		qty     float64
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err = rows.Scan(&l.item, &l.product, &l.qty); err != nil {
+			rows.Close()
+			return err
+		}
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, l := range lines {
+		if l.qty <= 0 {
+			continue
+		}
+		var exists int
+		if err = tx.QueryRow(ctx, `SELECT count(*) FROM stock_producto_movimientos WHERE codigo_pedido=$1 AND item=$2 AND tipo='RESERVA'`, order, l.item).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO stock_productos(codigo_producto,unidades_disponibles) VALUES($1,0) ON CONFLICT(codigo_producto) DO NOTHING`, l.product); err != nil {
+			return err
+		}
+		var available float64
+		if err = tx.QueryRow(ctx, `SELECT unidades_disponibles FROM stock_productos WHERE codigo_producto=$1 FOR UPDATE`, l.product).Scan(&available); err != nil {
+			return err
+		}
+		if available < l.qty {
+			return fmt.Errorf("stock insuficiente para %s: disponibles %.0f, solicitadas %.0f", l.product, available, l.qty)
+		}
+		if _, err = tx.Exec(ctx, `UPDATE stock_productos SET unidades_disponibles=unidades_disponibles-$1,unidades_reservadas=unidades_reservadas+$1,actualizado_el=now() WHERE codigo_producto=$2`, l.qty, l.product); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO stock_producto_movimientos(codigo_pedido,item,codigo_producto,tipo,cantidad) VALUES($1,$2,$3,'RESERVA',$4)`, order, l.item, l.product, l.qty); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func dispatchImportedWebOrder(ctx context.Context, tx pgx.Tx, order string) error {
+	rows, err := tx.Query(ctx, `SELECT item,codigo_producto,cantidad FROM pedido_detalle WHERE codigo_pedido=$1 ORDER BY item`, order)
+	if err != nil {
+		return err
+	}
+	type line struct {
+		item    int
+		product string
+		qty     float64
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err = rows.Scan(&l.item, &l.product, &l.qty); err != nil {
+			rows.Close()
+			return err
+		}
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, l := range lines {
+		var exists int
+		if err = tx.QueryRow(ctx, `SELECT count(*) FROM stock_producto_movimientos WHERE codigo_pedido=$1 AND item=$2 AND tipo='DESPACHO'`, order, l.item).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		if _, err = tx.Exec(ctx, `UPDATE stock_productos SET unidades_reservadas=GREATEST(0,unidades_reservadas-$1),actualizado_el=now() WHERE codigo_producto=$2`, l.qty, l.product); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO stock_producto_movimientos(codigo_pedido,item,codigo_producto,tipo,cantidad) VALUES($1,$2,$3,'DESPACHO',$4)`, order, l.item, l.product, l.qty); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func releaseImportedWebOrder(ctx context.Context, tx pgx.Tx, order string) error {
+	rows, err := tx.Query(ctx, `SELECT item,codigo_producto,cantidad FROM pedido_detalle WHERE codigo_pedido=$1 ORDER BY item`, order)
+	if err != nil {
+		return err
+	}
+	type line struct {
+		item    int
+		product string
+		qty     float64
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err = rows.Scan(&l.item, &l.product, &l.qty); err != nil {
+			rows.Close()
+			return err
+		}
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for _, l := range lines {
+		var exists int
+		if err = tx.QueryRow(ctx, `SELECT count(*) FROM stock_producto_movimientos WHERE codigo_pedido=$1 AND item=$2 AND tipo='LIBERACION'`, order, l.item).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			continue
+		}
+		var reserved float64
+		if err = tx.QueryRow(ctx, `SELECT unidades_reservadas FROM stock_productos WHERE codigo_producto=$1 FOR UPDATE`, l.product).Scan(&reserved); err != nil {
+			return err
+		}
+		release := l.qty
+		if release > reserved {
+			release = reserved
+		}
+		if release > 0 {
+			if _, err = tx.Exec(ctx, `UPDATE stock_productos SET unidades_disponibles=unidades_disponibles+$1,unidades_reservadas=unidades_reservadas-$1,actualizado_el=now() WHERE codigo_producto=$2`, release, l.product); err != nil {
+				return err
+			}
+			if _, err = tx.Exec(ctx, `INSERT INTO stock_producto_movimientos(codigo_pedido,item,codigo_producto,tipo,cantidad) VALUES($1,$2,$3,'LIBERACION',$4)`, order, l.item, l.product, release); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Store) syncERPOrderProgress(ctx context.Context) error {
@@ -391,6 +569,11 @@ func (s *Store) syncERPOrderProgress(ctx context.Context) error {
 			current = "pagado"
 		}
 		target := erpToWebStatus(p.state, current)
+		if p.state != p.previous {
+			if err = s.syncERPStockTransition(ctx, p.code, p.state); err != nil {
+				return fmt.Errorf("ERP order stock %s: %w", p.code, err)
+			}
+		}
 		if target != p.web {
 			if err = s.setSyncedOrderStatus(ctx, p.id, p.web, target); err != nil {
 				return err
@@ -403,6 +586,28 @@ func (s *Store) syncERPOrderProgress(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (s *Store) syncERPStockTransition(ctx context.Context, order, state string) error {
+	if state != "CANCELADO" && state != "DESPACHADO" && state != "ENTREGADO" {
+		return nil
+	}
+	tx, err := s.CRM.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if state == "CANCELADO" {
+		err = releaseImportedWebOrder(ctx, tx, order)
+	} else {
+		if err = reserveImportedWebOrder(ctx, tx, order); err == nil {
+			err = dispatchImportedWebOrder(ctx, tx, order)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) setSyncedOrderStatus(ctx context.Context, id int64, expected, target string) error {

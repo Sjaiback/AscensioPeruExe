@@ -12,6 +12,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"time"
 )
@@ -21,16 +22,67 @@ import (
 var soaPorts = map[string]string{
 	"portal": "5100", "crm": "5101", "catalogo": "5102", "inventario": "5103",
 	"compras": "5104", "pedidos": "5105", "pagos": "5106", "personal": "5107",
-	"comercio": "8080",
+	"orquestador": "5108",
+	"comercio":    "8080",
 }
 
 func validSOAService(name string) bool { _, ok := soaPorts[name]; return ok && name != "comercio" }
+
+func soaServiceRoutes(name string) []string {
+	for owner, routes := range map[string][]string{
+		"portal": {"/", "/login", "/auditoria"},
+		"crm":    {"/clientes"}, "catalogo": {"/productos"},
+		"inventario": {"/inventario", "/lotes", "/stock-productos"},
+		"compras":    {"/compras", "/proveedores"}, "pedidos": {"/pedidos"},
+		"pagos": {"/pagos"}, "personal": {"/trabajadores", "/roles", "/incidentes"},
+		"orquestador": {"/orquestacion/pedidos/validar", "/orquestacion/produccion/verificar"},
+		"comercio":    {"/api/v1/*"},
+	} {
+		if owner == name {
+			return routes
+		}
+	}
+	return nil
+}
+
+// The ESB registry is the single source of service endpoints. Callers use the
+// stable bus URL and service contracts; only the bus resolves process targets.
+func soaDiscoveredService(name string, targets map[string]*url.URL, token string, transport *http.Transport) (map[string]any, bool) {
+	target, ok := targets[name]
+	if !ok {
+		return nil, false
+	}
+	path := "/internal/health"
+	if name == "comercio" {
+		path = "/api/v1/products"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(target.String(), "/")+path, nil)
+	if name != "comercio" {
+		req.Header.Set("X-SOA-Token", token)
+	}
+	client := &http.Client{Timeout: 2 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	status := "unavailable"
+	if err == nil {
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			status = "healthy"
+		}
+	}
+	return map[string]any{
+		"name": name, "endpoint": target.String(), "protocol": "HTTP/REST",
+		"health_endpoint": strings.TrimRight(target.String(), "/") + path,
+		"status":          status, "routes": soaServiceRoutes(name),
+	}, true
+}
 
 func soaOwner(path string) string {
 	if path == "/api/erp/voice" {
 		return "portal"
 	}
-	if path == "/api/erp/chat" {
+	if path == "/api/erp/chat" || path == "/api/erp/live-token" {
 		return "portal"
 	}
 	if strings.HasPrefix(path, "/api/soa/v1/") {
@@ -42,6 +94,8 @@ func soaOwner(path string) string {
 	}
 	first := strings.Split(strings.TrimPrefix(path, "/"), "/")[0]
 	switch first {
+	case "orquestacion":
+		return "orquestador"
 	case "clientes":
 		return "crm"
 	case "productos":
@@ -168,8 +222,37 @@ func newSOABus(token string, targets map[string]*url.URL) http.Handler {
 		}
 		r.Header.Set("X-Request-ID", id) // Never trust caller-supplied correlation IDs.
 		w.Header().Set("X-Request-ID", id)
-		if r.URL.Path == "/soa/services" && r.Method == http.MethodGet {
-			soaJSON(w, 200, map[string]any{"architecture": "SOA transitional / shared legacy database", "services": soaPorts})
+		if (r.URL.Path == "/soa/services" || strings.HasPrefix(r.URL.Path, "/soa/services/")) && r.Method == http.MethodGet {
+			name := strings.TrimPrefix(r.URL.Path, "/soa/services/")
+			if name != r.URL.Path {
+				service, ok := soaDiscoveredService(name, targets, token, transport)
+				if !ok {
+					soaJSON(w, http.StatusNotFound, map[string]string{"error": "service_not_found"})
+					return
+				}
+				soaJSON(w, http.StatusOK, service)
+				return
+			}
+			services := make([]map[string]any, 0, len(targets))
+			type discoveryResult struct {
+				service map[string]any
+				ok      bool
+			}
+			results := make(chan discoveryResult, len(targets))
+			for name := range targets {
+				go func(name string) {
+					service, ok := soaDiscoveredService(name, targets, token, transport)
+					results <- discoveryResult{service, ok}
+				}(name)
+			}
+			for range targets {
+				result := <-results
+				if result.ok {
+					services = append(services, result.service)
+				}
+			}
+			sort.Slice(services, func(i, j int) bool { return services[i]["name"].(string) < services[j]["name"].(string) })
+			soaJSON(w, 200, map[string]any{"architecture": "SOA transitional / shared legacy database", "discovery": "ESB static registry with health probes", "services": services})
 			return
 		}
 		if r.URL.Path == "/soa/openapi.json" && r.Method == http.MethodGet {

@@ -11,7 +11,7 @@
       <div class="card-body">
         <div class="row g-3">
           <div class="col-md-3">
-            <label class="form-label fw-semibold">Código (autogenerado)</label>
+            <label class="form-label fw-semibold">Código</label>
             <input type="text" name="codigo_pago" value="{{ if eq .Mode "editar" }}{{ .G.codigo_pago }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control" readonly>
             {{ if eq .Mode "editar" }}<input type="hidden" name="codigo_pago" value="{{ .G.codigo_pago }}">{{ end }}
           </div>

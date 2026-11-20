@@ -1,6 +1,6 @@
-param([switch]$Restart,[switch]$Monolith,[switch]$ResetAdmin,[switch]$Secure,[switch]$Sandbox)
+param([switch]$Restart,[switch]$Monolith,[switch]$ResetAdmin,[switch]$Secure,[switch]$Sandbox,[switch]$SkipTests)
 if(-not $Monolith){
- & (Join-Path $PSScriptRoot 'start-soa.ps1') -Restart:$Restart -ResetAdmin:$ResetAdmin -Secure:$Secure -Sandbox:$Sandbox
+	& (Join-Path $PSScriptRoot 'start-soa.ps1') -Restart:$Restart -ResetAdmin:$ResetAdmin -Secure:$Secure -Sandbox:$Sandbox -SkipTests:$SkipTests
  return
 }
 $ErrorActionPreference='Stop'

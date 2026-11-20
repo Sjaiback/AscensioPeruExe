@@ -9,9 +9,8 @@
   {{ if .FormError }}<div class="alert alert-danger" role="alert">{{ .FormError }}</div>{{ end }}
   <form method="post" class="row g-3">
     <div class="col-md-3">
-      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <label class="form-label fw-semibold">Código</label>
       <input type="text" name="codigo" value="{{ .T.Codigo }}" class="form-control" readonly>
-      <div class="form-text">Se asigna automáticamente al guardar.</div>
     </div>
     <div class="col-md-4 col-lg-3">
       <label class="form-label">Nombres</label>

@@ -1364,7 +1364,12 @@ CREATE TABLE public.hilos_catalogo (
     fibras jsonb NOT NULL,
     medida_original text NOT NULL,
     medida text NOT NULL,
-    fuente text NOT NULL
+    fuente text NOT NULL,
+    precio_catalogo_min_kg numeric(14,4),
+    precio_catalogo_max_kg numeric(14,4),
+    precio_catalogo_moneda text,
+    precio_catalogo_actualizado date,
+    precio_catalogo_fuente text
 );
 
 

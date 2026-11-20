@@ -2,7 +2,63 @@ package main
 
 import (
 	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"unicode"
 )
+
+var providerCodePath = regexp.MustCompile(`^/compras/[A-Za-z0-9_-]+/editar$`)
+
+func safeProviderReturn(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "/compras/nuevo" || raw == "/inventario" || providerCodePath.MatchString(raw) {
+		return raw
+	}
+	return "/proveedores"
+}
+
+var providerGenericNameWords = map[string]bool{
+	"COMERCIAL": true, "COMERCIO": true, "INDUSTRIA": true, "INDUSTRIAS": true,
+	"TEXTIL": true, "TEXTILES": true, "HILADOS": true, "DISTRIBUCIONES": true,
+	"DISTRIBUCION": true, "SERVICIOS": true, "GRUPO": true, "CORPORACION": true,
+	"CORPORATIVA": true, "IMPORTACIONES": true, "EXPORTACIONES": true,
+}
+
+func providerCodeStem(name string) string {
+	name = strings.NewReplacer("Á", "A", "É", "E", "Í", "I", "Ó", "O", "Ú", "U", "Ü", "U", "Ñ", "N",
+		"á", "A", "é", "E", "í", "I", "ó", "O", "ú", "U", "ü", "U", "ñ", "N").Replace(name)
+	for _, word := range strings.FieldsFunc(strings.ToUpper(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+		if word == "SA" || word == "SAC" || word == "SRL" || word == "EIRL" || word == "CIA" || word == "Y" || providerGenericNameWords[word] {
+			continue
+		}
+		if len(word) > 18 {
+			word = word[:18]
+		}
+		return word
+	}
+	return "PROVEEDOR"
+}
+
+func nextProviderNameCode(tx *RebindTx, name string) (string, error) {
+	if _, err := tx.Exec(`LOCK TABLE proveedores IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return "", err
+	}
+	base := "PRV-" + providerCodeStem(name)
+	for suffix := 1; ; suffix++ {
+		candidate := base
+		if suffix > 1 {
+			candidate += "-" + itoa(suffix)
+		}
+		var exists bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM proveedores WHERE codigo_proveedor=?)`, candidate).Scan(&exists); err != nil {
+			return "", err
+		}
+		if !exists {
+			return candidate, nil
+		}
+	}
+}
 
 func (a *App) hProveedoresList(w http.ResponseWriter, r *http.Request) {
 	db := a.db
@@ -32,11 +88,10 @@ func (a *App) hProveedoresList(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) hProveedorNuevoForm(w http.ResponseWriter, r *http.Request) {
 	db := a.db
-	codigo, _ := nextCode(db, "proveedores", "codigo_proveedor", "PRV-")
 	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
 	data := map[string]any{
 		"Active": "/proveedores", "Nav": nav("/proveedores"),
-		"Codigo": codigo, "Monedas": monedas, "Mode": "nuevo",
+		"Monedas": monedas, "Mode": "nuevo", "ReturnTo": safeProviderReturn(r.URL.Query().Get("return_to")),
 		"P": map[string]any{},
 	}
 	a.render(w, r, "proveedor_form", data)
@@ -49,9 +104,9 @@ func (a *App) hProveedorNuevoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := r.PostForm
-	codigo := f.Get("codigo_proveedor")
-	if codigo == "" {
-		codigo, _ = nextCode(db, "proveedores", "codigo_proveedor", "PRV-")
+	if strings.TrimSpace(f.Get("ruc_documento")) == "" || strings.TrimSpace(f.Get("razon_social_nombres")) == "" {
+		redirectMsg(w, r, "/proveedores/nuevo?return_to="+url.QueryEscape(safeProviderReturn(f.Get("return_to"))), "Completa el documento y el nombre del proveedor.", "danger")
+		return
 	}
 	moneda := f.Get("moneda_codigo")
 	var monedaVal any
@@ -65,6 +120,12 @@ func (a *App) hProveedorNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/proveedores", "Error: "+err.Error(), "danger")
 		return
 	}
+	codigo, err := nextProviderNameCode(tx, f.Get("razon_social_nombres"))
+	if err != nil {
+		tx.Rollback()
+		redirectMsg(w, r, "/proveedores/nuevo", "No se pudo generar el código del proveedor.", "danger")
+		return
+	}
 	_, err = tx.Exec(`INSERT INTO proveedores(codigo_proveedor,razon_social_nombres,ruc_documento,tipo_proveedor,estado,fecha_registro,moneda_codigo,nivel_criticidad,observaciones)
 		VALUES (?,?,?,COALESCE(NULLIF(?,''),'OTRO'),?,COALESCE(NULLIF(?,'')::date,CURRENT_DATE),?,?,?)`,
 		codigo, f.Get("razon_social_nombres"), nullableInventoryText(f.Get("ruc_documento")), f.Get("tipo_proveedor"),
@@ -75,8 +136,26 @@ func (a *App) hProveedorNuevoSave(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/proveedores/nuevo", "Error al guardar proveedor: "+err.Error(), "danger")
 		return
 	}
+	if address := strings.TrimSpace(f.Get("direccion_fiscal")); address != "" {
+		if _, err = tx.Exec(`INSERT INTO proveedor_direcciones(codigo_proveedor,direccion,pais_codigo,es_principal)
+			SELECT ?,?,'PE',1 WHERE NOT EXISTS(SELECT 1 FROM proveedor_direcciones WHERE codigo_proveedor=? AND es_principal=1)`, codigo, address, codigo); err != nil {
+			tx.Rollback()
+			redirectMsg(w, r, "/proveedores/nuevo?return_to="+url.QueryEscape(safeProviderReturn(f.Get("return_to"))), "No se pudo guardar la dirección fiscal.", "danger")
+			return
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		redirectMsg(w, r, "/proveedores", "Error: "+err.Error(), "danger")
+		return
+	}
+	returnTo := safeProviderReturn(f.Get("return_to"))
+	if returnTo == "/compras/nuevo" {
+		separator := "?"
+		redirectMsg(w, r, returnTo+separator+"proveedor="+url.QueryEscape(codigo), "Proveedor creado. Ya está seleccionado en la compra.", "success")
+		return
+	}
+	if providerCodePath.MatchString(returnTo) || returnTo == "/inventario" {
+		redirectMsg(w, r, returnTo, "Proveedor creado correctamente", "success")
 		return
 	}
 	redirectMsg(w, r, "/proveedores/"+codigo, "Proveedor creado correctamente", "success")
@@ -122,6 +201,9 @@ func (a *App) hProveedorEditForm(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/proveedores", "Proveedor no encontrado", "danger")
 		return
 	}
+	if address, e := qOne(db, `SELECT direccion FROM proveedor_direcciones WHERE codigo_proveedor=? AND es_principal=1 ORDER BY id_direccion LIMIT 1`, id); e == nil {
+		row["direccion_fiscal"] = address["direccion"]
+	}
 	monedas, _ := opts(db, "SELECT codigo, nombre FROM monedas ORDER BY codigo")
 	data := map[string]any{
 		"Active": "/proveedores", "Nav": nav("/proveedores"),
@@ -145,13 +227,42 @@ func (a *App) hProveedorEditSave(w http.ResponseWriter, r *http.Request) {
 	} else {
 		monedaVal = moneda
 	}
-	_, err := db.Exec(`UPDATE proveedores SET razon_social_nombres=?, ruc_documento=?, tipo_proveedor=?, estado=?,
+	if strings.TrimSpace(f.Get("ruc_documento")) == "" || strings.TrimSpace(f.Get("razon_social_nombres")) == "" {
+		redirectMsg(w, r, "/proveedores/"+id+"/editar", "Completa el documento y el nombre del proveedor.", "danger")
+		return
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		redirectMsg(w, r, "/proveedores/"+id+"/editar", "No se pudo actualizar el proveedor.", "danger")
+		return
+	}
+	_, err = tx.Exec(`UPDATE proveedores SET razon_social_nombres=?, ruc_documento=?, tipo_proveedor=?, estado=?,
 		moneda_codigo=?, nivel_criticidad=?, observaciones=?
 		WHERE codigo_proveedor=?`,
 		f.Get("razon_social_nombres"), f.Get("ruc_documento"), f.Get("tipo_proveedor"), f.Get("estado"),
 		monedaVal, nullableInventoryText(f.Get("nivel_dependencia")), f.Get("observaciones"), id)
 	if err != nil {
+		tx.Rollback()
 		redirectMsg(w, r, "/proveedores/"+id+"/editar", "Error: "+err.Error(), "danger")
+		return
+	}
+	if address := strings.TrimSpace(f.Get("direccion_fiscal")); address != "" {
+		result, e := tx.Exec(`UPDATE proveedor_direcciones SET direccion=? WHERE codigo_proveedor=? AND es_principal=1`, address, id)
+		if e != nil {
+			tx.Rollback()
+			redirectMsg(w, r, "/proveedores/"+id+"/editar", "No se pudo guardar el domicilio fiscal.", "danger")
+			return
+		}
+		if n, _ := result.RowsAffected(); n == 0 {
+			if _, e = tx.Exec(`INSERT INTO proveedor_direcciones(codigo_proveedor,direccion,pais_codigo,es_principal) VALUES(?,?,'PE',1)`, id, address); e != nil {
+				tx.Rollback()
+				redirectMsg(w, r, "/proveedores/"+id+"/editar", "No se pudo guardar el domicilio fiscal.", "danger")
+				return
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		redirectMsg(w, r, "/proveedores/"+id+"/editar", "No se pudo confirmar los cambios.", "danger")
 		return
 	}
 	redirectMsg(w, r, "/proveedores/"+id, "Proveedor actualizado", "success")

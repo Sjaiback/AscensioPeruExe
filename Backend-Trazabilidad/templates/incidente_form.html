@@ -8,7 +8,7 @@
   <div class="card-body">
   <form method="post" class="row g-3">
     <div class="col-md-3">
-      <label class="form-label fw-semibold">Código (autogenerado)</label>
+      <label class="form-label fw-semibold">Código</label>
       <input type="text" name="codigo" value="{{ if .I.codigo_incidente }}{{ .I.codigo_incidente }}{{ else }}{{ .Codigo }}{{ end }}" class="form-control"
         {{ if eq .Mode "editar" }}readonly disabled{{ else }}readonly{{ end }}>
       {{ if eq .Mode "editar" }}<input type="hidden" name="codigo" value="{{ .I.codigo_incidente }}">{{ end }}

@@ -105,7 +105,7 @@ func TestPedidosWebFilterTemplate(t *testing.T) {
 }
 
 func TestERPPageNames(t *testing.T) {
-	for route, want := range map[string]string{"/inventario/HILO": "Hilos y materiales", "/stock-productos": "Stock de prendas", "/productos/nuevo": "Catálogo de prendas", "/trabajadores": "Trabajadores"} {
+	for route, want := range map[string]string{"/inventario/HILO": "Hilos y materiales", "/stock-productos": "Stock de prendas", "/productos/nuevo": "Catálogo de prendas", "/trabajadores": "Equipo"} {
 		if got := erpPageForRequest(httptest.NewRequest("GET", route, nil)).Title; got != want {
 			t.Fatalf("%s: %s", route, got)
 		}
@@ -127,7 +127,7 @@ func TestMaterialDetailKeepsKilogramInputLimits(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
-	for _, expected := range []string{`max="0.500"`, `name="cantidad_kg"`, "Cantidad que sale (kg)", "1 kg = 1,000 g", "Datos técnicos y procedencia"} {
+	for _, expected := range []string{`max="0.500"`, `name="cantidad_kg"`, "Cantidad que sale (kg)", "1 kg = 1,000 g", "Datos del hilo"} {
 		if !strings.Contains(w.Body.String(), expected) {
 			t.Fatalf("missing %s", expected)
 		}

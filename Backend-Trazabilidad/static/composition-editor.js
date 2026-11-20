@@ -67,9 +67,10 @@
         const selected = rows.filter(row => row.code && row.grams > 0);
         const missingPrice = selected.some(row => !(catalog.find(y => y.code === row.code)?.pricePerKg > 0));
         const totalCost = selected.reduce((amount, row) => amount + row.grams * ((catalog.find(y => y.code === row.code)?.pricePerKg || 0) / 1000), 0);
+        const totalCostMax = selected.reduce((amount, row) => amount + row.grams * ((catalog.find(y => y.code === row.code)?.priceMaxPerKg || catalog.find(y => y.code === row.code)?.pricePerKg || 0) / 1000), 0);
         if (!selected.length) cost.textContent = 'Costo de hilos: completa la receta.';
         else if (missingPrice) cost.textContent = 'Costo de hilos: pendiente. Registra el precio de compra por kg para cada hilo.';
-        else cost.textContent = 'Costo estimado de hilos por prenda: USD ' + totalCost.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 4}) + ' (precio por gramo × gramaje).';
+        else cost.textContent = 'Costo estimado de hilos por prenda: USD ' + totalCost.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 4}) + (totalCostMax > totalCost ? '–' + totalCostMax.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 4}) : '') + ' (precio/kg ÷ 1,000 × gramos).';
       }
       try {
         const shares = fromGrams(rows), final = calculate(shares, catalog);
@@ -115,7 +116,7 @@
       const shareLabel = document.createElement('span'); shareLabel.textContent = 'Porcentaje calculado';
       const share = document.createElement('output'); share.dataset.share = ''; share.setAttribute('aria-label','Porcentaje calculado del hilo'); share.textContent = '—'; shareLine.append(shareLabel,share);
       card.append(top,select,detail,label,group,shareLine); cards.append(card);
-      function showDetail() { const yarn = catalog.find(y => y.code === select.value); detail.textContent = yarn ? yarn.fibers.map(f => format(f.percent) + ' % ' + f.name).join(' · ') + (yarn.pricePerKg > 0 ? ' · USD ' + format(yarn.pricePerKg) + '/kg' : ' · precio pendiente') : 'La composición y el precio del hilo se toman del catálogo.'; grams.disabled = !yarn; }
+      function showDetail() { const yarn = catalog.find(y => y.code === select.value); const price = yarn?.pricePerKg > 0 ? ' · USD ' + format(yarn.pricePerKg) + (yarn.priceMaxPerKg > yarn.pricePerKg ? '–' + format(yarn.priceMaxPerKg) : '') + '/kg' : ' · precio pendiente'; detail.textContent = yarn ? yarn.fibers.map(f => format(f.percent) + ' % ' + f.name).join(' · ') + price : 'La composición y el precio del hilo se toman del catálogo.'; grams.disabled = !yarn; }
       select.addEventListener('change', () => { showDetail(); update(); });
       grams.addEventListener('input', update);
       remove.addEventListener('click', () => { card.remove(); update(); });

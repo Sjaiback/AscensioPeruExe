@@ -19,12 +19,13 @@ type garmentFiber struct {
 	Percent float64 `json:"percent"`
 }
 type garmentYarn struct {
-	Code       string         `json:"code"`
-	Name       string         `json:"name"`
-	Provider   string         `json:"provider"`
-	Measure    string         `json:"measure"`
-	Fibers     []garmentFiber `json:"fibers"`
-	PricePerKg float64        `json:"pricePerKg"`
+	Code          string         `json:"code"`
+	Name          string         `json:"name"`
+	Provider      string         `json:"provider"`
+	Measure       string         `json:"measure"`
+	Fibers        []garmentFiber `json:"fibers"`
+	PricePerKg    float64        `json:"pricePerKg"`
+	PriceMaxPerKg float64        `json:"priceMaxPerKg"`
 }
 
 // Grams is the usable yarn weight per finished garment. Waste is tracked
@@ -46,7 +47,10 @@ func (a *App) yarnEditorData(data map[string]any, code string) error {
 	rows, err := qAll(a.db, `SELECT h.codigo_hilo,h.nombre,h.medida,h.fibras::text AS fibras,p.razon_social_nombres AS proveedor,
 		COALESCE((SELECT d.precio_kg FROM compra_materias_detalle d JOIN compras c ON c.codigo_compra=d.codigo_compra
 			WHERE d.codigo_hilo=h.codigo_hilo AND d.precio_kg IS NOT NULL
-			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),0) AS precio_kg
+			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),h.precio_catalogo_min_kg,0) AS precio_kg,
+		COALESCE((SELECT d.precio_kg FROM compra_materias_detalle d JOIN compras c ON c.codigo_compra=d.codigo_compra
+			WHERE d.codigo_hilo=h.codigo_hilo AND d.precio_kg IS NOT NULL
+			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),h.precio_catalogo_max_kg,h.precio_catalogo_min_kg,0) AS precio_max_kg
 		FROM hilos_catalogo h JOIN proveedores p ON p.codigo_proveedor=h.codigo_proveedor ORDER BY p.razon_social_nombres,h.nombre,h.medida`)
 	if err != nil {
 		return err
@@ -54,7 +58,8 @@ func (a *App) yarnEditorData(data map[string]any, code string) error {
 	yarns := []garmentYarn{}
 	for _, row := range rows {
 		price, _ := strconv.ParseFloat(strVal(row["precio_kg"]), 64)
-		y := garmentYarn{Code: strVal(row["codigo_hilo"]), Name: strVal(row["nombre"]), Measure: strVal(row["medida"]), Provider: strVal(row["proveedor"]), PricePerKg: price}
+		priceMax, _ := strconv.ParseFloat(strVal(row["precio_max_kg"]), 64)
+		y := garmentYarn{Code: strVal(row["codigo_hilo"]), Name: strVal(row["nombre"]), Measure: strVal(row["medida"]), Provider: strVal(row["proveedor"]), PricePerKg: price, PriceMaxPerKg: priceMax}
 		if err = json.Unmarshal([]byte(strVal(row["fibras"])), &y.Fibers); err != nil {
 			return err
 		}
@@ -290,32 +295,36 @@ func (a *App) garmentFibers(code string) ([]garmentFiber, error) {
 	return fibers, err
 }
 
-// garmentMaterialCost calculates the current material cost per garment from
-// the latest purchase price of every selected yarn. Purchase prices are stored
-// per kilogram, while the recipe is stored per garment in grams.
-func (a *App) garmentMaterialCost(code string) (float64, bool, error) {
+// garmentMaterialCost returns a cost range per garment. Actual purchase prices
+// take precedence; otherwise it uses the public catalog's per-kg price range.
+func (a *App) garmentMaterialCost(code string) (float64, float64, bool, error) {
 	rows, err := qAll(a.db, `SELECT COALESCE(pc.gramos_por_prenda,0)+COALESCE(pc.merma_gramos,0) AS gramos,
 		COALESCE((SELECT d.precio_kg FROM compra_materias_detalle d JOIN compras c ON c.codigo_compra=d.codigo_compra
 			WHERE d.codigo_hilo=pc.codigo_materia AND d.precio_kg IS NOT NULL
-			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),0) AS precio_kg
-		FROM producto_composicion pc WHERE pc.codigo_producto=?`, code)
+			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),h.precio_catalogo_min_kg,0) AS precio_kg
+		,COALESCE((SELECT d.precio_kg FROM compra_materias_detalle d JOIN compras c ON c.codigo_compra=d.codigo_compra
+			WHERE d.codigo_hilo=pc.codigo_materia AND d.precio_kg IS NOT NULL
+			ORDER BY c.fecha_compra DESC,d.id DESC LIMIT 1),h.precio_catalogo_max_kg,h.precio_catalogo_min_kg,0) AS precio_max_kg
+		FROM producto_composicion pc LEFT JOIN hilos_catalogo h ON h.codigo_hilo=pc.codigo_materia WHERE pc.codigo_producto=?`, code)
 	if err != nil {
-		return 0, false, err
+		return 0, 0, false, err
 	}
 	if len(rows) == 0 {
-		return 0, false, nil
+		return 0, 0, false, nil
 	}
-	total := 0.0
+	totalMin, totalMax := 0.0, 0.0
 	complete := true
 	for _, row := range rows {
 		grams, _ := strconv.ParseFloat(strVal(row["gramos"]), 64)
 		price, _ := strconv.ParseFloat(strVal(row["precio_kg"]), 64)
+		priceMax, _ := strconv.ParseFloat(strVal(row["precio_max_kg"]), 64)
 		if grams > 0 && price <= 0 {
 			complete = false
 		}
-		total += grams * price / 1000
+		totalMin += grams * price / 1000
+		totalMax += grams * priceMax / 1000
 	}
-	return total, complete, nil
+	return totalMin, totalMax, complete, nil
 }
 
 func serveCompositionEditor(w http.ResponseWriter, r *http.Request) {
