@@ -23,3 +23,13 @@ mantiene el resultado estable al repetir la reconciliación.
 
 Archivo principal: Backend-Ascencio/internal/store/commercial_stock.go.
 Invocación: Store.SyncCommerce, después de flushOrders y syncERPOrderProgress.
+
+## Verificación del despliegue del 23 de noviembre de 2026
+
+La VPS ejecuta la API con la imagen aa721f4. Después de reconciliar, tienda,
+stock comercial ERP y snapshot coincidieron: ruana 0 disponibles y 10 reservadas;
+poncho 13 disponibles y 2 reservadas; chal 2 disponibles y 12 reservadas.
+Se conservaron las reservas y la cola de importación quedó vacía.
+Una prueba de navegador sin modificar respuestas verificó que la ruana tiene
+stock 0 en la API pública y no aparece en el catálogo; quedan dos prendas visibles.
+El health check del ESB reportó saludables los diez destinos registrados.
