@@ -5,6 +5,7 @@ import {Allura, Cinzel, Cormorant_Garamond, Italiana, Manrope} from 'next/font/g
 import {notFound} from 'next/navigation';
 import {routing} from '@/i18n/routing';
 import {CartProvider} from '@/components/commerce/cart-provider';
+import {LegalModal} from '@/components/legal/legal-modal';
 import {ConsentBanner} from '@/components/legal/consent-banner';
 import {CommerceChatbot} from '@/components/commerce/commerce-chatbot';
 import '../globals.css';
@@ -56,7 +57,7 @@ export default async function LocaleLayout({children, params}: Props) {
   return (
     <html lang={locale} className={`${display.variable} ${sans.variable} ${script.variable} ${ceremonial.variable} ${warmSerif.variable}`} data-scroll-behavior="smooth">
       <body>
-        <NextIntlClientProvider><CartProvider>{children}<ConsentBanner/><CommerceChatbot/></CartProvider></NextIntlClientProvider>
+        <NextIntlClientProvider><CartProvider>{children}<ConsentBanner/><LegalModal/><CommerceChatbot/></CartProvider></NextIntlClientProvider>
       </body>
     </html>
   );

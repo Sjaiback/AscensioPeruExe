@@ -20,6 +20,7 @@ export function RetailFooter(){
     <div><h2>{t.info}</h2><Link href="/contacto">{t.private}</Link><Link href="/historia">{t.story}</Link><Link href="/libro-reclamaciones">{t.claims}</Link></div>
     <div><h2>Social</h2><p className="retail-social"><Instagram/><Linkedin/></p></div>
     <div><h2>{t.private}</h2><Link href="/contacto">{t.contact}</Link><a href="mailto:contacto@ascencioperu.com">contacto@ascencioperu.com</a></div>
+    <nav className="retail-legal-links" aria-label={locale==='es'?'Información legal':'Legal information'}><Link href="/terminos">{locale==='es'?'Términos y condiciones':'Terms and conditions'}</Link><Link href="/politica-privacidad">{locale==='es'?'Política de privacidad':'Privacy policy'}</Link><Link href="/politica-cookies">{locale==='es'?'Política de cookies':'Cookie policy'}</Link></nav>
     <p className="retail-copyright">© 2026 Ascencio Perú · Marca registrada</p>
   </footer>;
 }
