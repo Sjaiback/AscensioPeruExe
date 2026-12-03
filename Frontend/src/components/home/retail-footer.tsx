@@ -3,6 +3,7 @@
 import {Instagram, Linkedin, Mail, MapPin, Phone} from 'lucide-react';
 import {useLocale} from 'next-intl';
 import {Link} from '@/i18n/navigation';
+import {showroomCopy} from '@/lib/showroom';
 
 const copy:Record<string,{contact:string;info:string;private:string;story:string;claims:string;join:string;email:string;subscribe:string;news:string}>={
   es:{contact:'Contacto',info:'Información',private:'Atención privada',story:'Nuestra historia',claims:'Libro de reclamaciones',join:'Únete a Ascencio',email:'Tu correo electrónico',subscribe:'Suscribirme',news:'Conoce primero las nuevas ediciones.'},
@@ -17,7 +18,7 @@ export function RetailFooter(){
   const t=copy[locale]??copy.en;
   return <footer className="retail-footer">
     <div><h2>{t.contact}</h2><p><Phone size={13}/>+51 972 842 875</p><p><Mail size={13}/>contacto@ascencioperu.com</p><p><MapPin size={13}/>Huancayo, Perú</p></div>
-    <div><h2>{t.info}</h2><Link href="/contacto">{t.private}</Link><Link href="/historia">{t.story}</Link><Link href="/libro-reclamaciones">{t.claims}</Link></div>
+    <div><h2>{t.info}</h2><Link href="/contacto">{t.private}</Link><Link href="/historia">{t.story}</Link><Link href="/blog">{showroomCopy(locale).journal}</Link><Link href="/libro-reclamaciones">{t.claims}</Link></div>
     <div><h2>Social</h2><p className="retail-social"><Instagram/><Linkedin/></p></div>
     <div><h2>{t.private}</h2><Link href="/contacto">{t.contact}</Link><a href="mailto:contacto@ascencioperu.com">contacto@ascencioperu.com</a></div>
     <nav className="retail-legal-links" aria-label={locale==='es'?'Información legal':'Legal information'}><Link href="/terminos">{locale==='es'?'Términos y condiciones':'Terms and conditions'}</Link><Link href="/politica-privacidad">{locale==='es'?'Política de privacidad':'Privacy policy'}</Link><Link href="/politica-cookies">{locale==='es'?'Política de cookies':'Cookie policy'}</Link></nav>

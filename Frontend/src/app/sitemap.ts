@@ -6,6 +6,8 @@ const staticPaths = [
   {path: '', priority: '1.0'},
   {path: '/catalogo', priority: '0.9'},
   {path: '/historia', priority: '0.6'},
+  {path: '/blog', priority: '0.6'},
+  {path: '/blog/apertura-showroom', priority: '0.6'},
   {path: '/oficio', priority: '0.6'},
   {path: '/contacto', priority: '0.6'},
   {path: '/libro-reclamaciones', priority: '0.4'},
