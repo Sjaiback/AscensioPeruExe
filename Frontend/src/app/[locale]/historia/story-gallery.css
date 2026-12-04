@@ -111,16 +111,21 @@
   transform: translateX(-50%);
 }
 
-.story-later-mascot {
+.story-experience .story-narrator.story-later-mascot {
+  --narrator-width: clamp(122px, 11.6vw, 174px);
   position: absolute;
-  z-index: 7;
-  left: clamp(-76px, -5vw, -45px);
-  bottom: clamp(-64px, -4vw, -32px);
+  z-index: 10;
+  left: clamp(-62px, -4.4vw, -46px);
+  bottom: 18px;
   transform: translateX(-50%);
-  filter: drop-shadow(0 10px 16px rgb(95 57 28 / 18%));
+  filter: drop-shadow(0 5px 9px rgb(95 57 28 / 21%));
 }
 
-.story-chapter.is-reversed .story-later-mascot { left: calc(100% + clamp(45px, 5vw, 76px)); }
+.story-experience .story-chapter.is-reversed .story-later-mascot { left: calc(100% + clamp(46px, 4.4vw, 62px)); }
+
+.story-later-mascot .story-narrator-window { overflow: visible; aspect-ratio: auto; }
+.story-later-mascot .story-narrator-entry { height: auto; }
+.story-experience .story-later-mascot img { position: static; }
 
 @media (max-width: 900px) {
   .story-experience .story-chapter .story-dialogue article {
@@ -160,9 +165,10 @@
     left: 50%;
   }
 
-  .story-experience .story-chapter .story-later-mascot {
+  .story-experience .story-chapter .story-narrator.story-later-mascot {
+    --narrator-width: clamp(92px, 28vw, 112px);
     top: auto;
-    bottom: calc(100% - 16px);
+    bottom: calc(100% - 10px);
     left: 50%;
   }
 }

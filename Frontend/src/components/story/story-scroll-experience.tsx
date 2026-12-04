@@ -76,25 +76,27 @@ const narratorPoses = [
   {src: '/media/mascot-narrating.png', width: 1254, height: 1254, position: 'story-first-mascot'},
   {src: '/media/mascot-upside-down.png', width: 1152, height: 1390, position: 'story-second-mascot'},
   {src: '/media/mascot-workshop-cheerful.png', width: 1191, height: 1320, position: 'story-third-mascot'},
-  {src: '/media/mascot-narrating.png', width: 1254, height: 1254, position: 'story-later-mascot'}
+  {src: '/media/mascot-story-export.webp', width: 520, height: 575, position: 'story-later-mascot'},
+  {src: '/media/mascot-story-generation.webp', width: 520, height: 602, position: 'story-later-mascot'},
+  {src: '/media/mascot-story-present.webp', width: 520, height: 599, position: 'story-later-mascot'}
 ];
 
 function StoryNarrator({chapterIndex}: {chapterIndex: number}) {
   const reducedMotion = useReducedMotion();
-  const {position, ...pose} = narratorPoses[chapterIndex] ?? narratorPoses[3];
-  const entersFromTop = chapterIndex === 1;
+  const {position, ...pose} = narratorPoses[chapterIndex] ?? narratorPoses[0];
+  const entranceOffset = chapterIndex === 1 ? '-105%' : chapterIndex < 3 ? '105%' : '22%';
 
   return (
     <div className={`story-narrator ${position}`} aria-hidden="true">
       <div className="story-narrator-window">
         <motion.div
           className="story-narrator-entry"
-          initial={reducedMotion ? false : {opacity: 0, y: entersFromTop ? '-105%' : '105%', rotate: entersFromTop ? -7 : 7}}
+          initial={reducedMotion ? false : {opacity: 0, y: entranceOffset, rotate: chapterIndex === 1 ? -7 : 7}}
           animate={{opacity: 1, y: 0, rotate: 0}}
-          exit={{opacity: 0, y: reducedMotion ? 0 : entersFromTop ? '-105%' : '105%', transition: {duration: reducedMotion ? 0 : .45, ease: storyEase}}}
+          exit={{opacity: 0, y: reducedMotion ? 0 : entranceOffset, transition: {duration: reducedMotion ? 0 : .45, ease: storyEase}}}
           transition={{duration: reducedMotion ? 0 : 1.05, delay: reducedMotion ? 0 : .28, ease: storyEase}}
         >
-          <Image {...pose} sizes="(max-width: 900px) 220px, 360px" alt=""/>
+          <Image {...pose} sizes={chapterIndex < 3 ? '(max-width: 900px) 220px, 360px' : '(max-width: 900px) 112px, 174px'} alt=""/>
         </motion.div>
       </div>
     </div>
