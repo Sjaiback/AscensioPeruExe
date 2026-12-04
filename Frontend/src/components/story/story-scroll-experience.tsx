@@ -7,17 +7,17 @@ import {type PointerEvent, useRef, useState} from 'react';
 const chapters = [
   {
     marker: 'El origen',
-    title: 'El conocimiento se convirtió en legado.',
+    heading: ['El legado del maestro', 'Augusto Ascencio'],
     text: 'La historia de Ascencio Perú nació con el maestro Augusto Ascencio, quien durante décadas perfeccionó el arte del tejido a mano y convirtió su conocimiento en el origen de un legado familiar. Tras su fallecimiento, quedó el desafío de preservar todo lo aprendido y evitar que esa experiencia se perdiera con el tiempo. Por eso, en 2007 decidimos continuar su camino: honrar su enseñanza, perfeccionarla y hacerla nuestra para mantenerla viva en cada prenda.',
     images: [
-      {src: '/media/story-origin-augusto.jpg', alt: 'Augusto Ascencio junto a uno de sus tejidos históricos'},
-      {src: '/media/story-family-origin.png', alt: 'Familia Ascencio en los Andes peruanos'}
+      {src: '/media/story-origin-augusto.jpg', alt: 'Augusto Ascencio junto a uno de sus tejidos históricos', caption: 'Augusto Ascencio · El origen'},
+      {src: '/media/story-family-origin.png', alt: 'Familia Ascencio en los Andes peruanos', caption: 'Los inicios de nuestro legado'}
     ],
     layout: 'archive'
   },
   {
     marker: 'El territorio',
-    title: 'Un oficio que creció entre comunidades.',
+    heading: ['Un oficio que crece en', 'comunidad'],
     text: 'Ese compromiso nos llevó a comunidades como Huaylay, Morococha y Huaychao, donde trabajamos junto a talleres locales para recuperar y elevar la calidad de cada tejido. Hilo a hilo, fuimos perfeccionando procesos hasta lograr prendas capaces de cruzar fronteras y llegar a ferias en Canadá. Más que una decisión de negocio, fue nuestra forma de mantener vivo lo que Augusto nos enseñó.',
     images: [
       {src: '/media/story-community-huallay.png', alt: 'Encuentro comunitario en Huayllay', caption: 'Compartiendo nuestro oficio en Huayllay'},
@@ -28,7 +28,7 @@ const chapters = [
   },
   {
     marker: 'El taller',
-    title: 'La calidad no se apura.',
+    heading: ['Nuestro pequeño', 'gran comienzo.'],
     text: 'Empezamos en un taller pequeño, con manos pacientes y una idea sencilla: la calidad no se apura. Cada prenda fue hablando por nosotros y, poco a poco, los pedidos comenzaron a crecer. Con ellos también creció la familia dentro del proyecto, fortaleciendo un oficio que ya empezaba a convertirse en legado.',
     images: [
       {src: '/media/story-workshop-beginnings.png', alt: 'Los primeros tejidos en el pequeño taller familiar', caption: 'Donde todo empezó'},
@@ -39,44 +39,60 @@ const chapters = [
   },
   {
     marker: 'El mundo',
-    title: 'De Junín a California.',
+    heading: ['De Junín a', 'California.'],
     text: 'La pandemia, inesperadamente, marcó otro punto de crecimiento. En medio de la incertidumbre realizamos nuestra primera gran exportación a California, confirmando que el tejido peruano nacido en Junín podía encontrar un lugar más allá de nuestras fronteras. Fue un paso decisivo que nos impulsó a seguir creciendo sin perder nuestra esencia.',
     images: [
-      {src: '/media/source-12.webp', alt: 'Ascencio Perú presente en una exposición'},
-      {src: '/media/source-05.webp', alt: 'Prenda de Ascencio Perú preparada para nuevos mercados'}
+      {src: '/media/source-12.webp', alt: 'Ascencio Perú presente en una exposición', caption: 'Ascencio Perú en exposición'},
+      {src: '/media/source-05.webp', alt: 'Prenda de Ascencio Perú preparada para nuevos mercados', caption: 'Una ruana tejida en el taller'}
     ],
     layout: 'export'
   },
   {
     marker: 'La nueva generación',
-    title: 'Aprender, cuidar, transformar.',
+    heading: ['Aprender, cuidar,', 'transformar.'],
     text: 'Con el tiempo, una nueva generación se sumó a esta historia. Hoy, Samy y Jhoseth, nuestros hijos, están al frente del control de calidad y la innovación técnica, combinando lo aprendido durante años con nuevas formas de trabajar. Así, cada pieza conserva el carácter artesanal que nos identifica y, al mismo tiempo, continúa evolucionando.',
     images: [
-      {src: '/media/source-11.webp', alt: 'Nueva generación dentro del taller'},
-      {src: '/media/source-06.webp', alt: 'Diseño contemporáneo tejido por Ascencio Perú'}
+      {src: '/media/source-11.webp', alt: 'Nueva generación dentro del taller', caption: 'Una nueva generación en el taller'},
+      {src: '/media/source-06.webp', alt: 'Diseño contemporáneo tejido por Ascencio Perú', caption: 'Tejido artesanal contemporáneo'}
     ],
     layout: 'generation'
   },
   {
     marker: 'El presente',
-    title: 'Un legado que sigue tejiéndose.',
+    heading: ['Un legado que', 'sigue tejiéndose.'],
     text: 'Hoy nuestras prendas están presentes en espacios como Ruraq Maki, Nuestras Manos y Casacor, donde seguimos uniendo la sabiduría ancestral del telar con el diseño contemporáneo. Porque Ascencio Perú es más que una marca: es un legado vivo que honra a quienes iniciaron el camino y avanza gracias a quienes hoy lo siguen tejiendo.',
     images: [
-      {src: '/media/source-07.webp', alt: 'Diseño contemporáneo de Ascencio Perú'},
-      {src: '/media/source-01.webp', alt: 'Textil de Ascencio Perú en una composición contemporánea'},
-      {src: '/media/source-05.webp', alt: 'Ruana de Ascencio Perú'}
+      {src: '/media/source-07.webp', alt: 'Diseño contemporáneo de Ascencio Perú', caption: 'Prenda de la colección Ascencio'},
+      {src: '/media/source-01.webp', alt: 'Textil de Ascencio Perú en una composición contemporánea', caption: 'Pañuelo tejido'},
+      {src: '/media/source-05.webp', alt: 'Ruana de Ascencio Perú', caption: 'Ruana Ascencio'}
     ],
     layout: 'present'
   }
 ] as const;
 
-function StoryVisual({chapter, intro = false}: {chapter: (typeof chapters)[number]; intro?: boolean}) {
+const storyEase = [.22, 1, .36, 1] as const;
+
+function StoryOrnament() {
+  return (
+    <div className="story-legacy-ornament" aria-hidden="true">
+      <i/>
+      <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+        <path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/>
+        <path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/>
+        <path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/>
+      </svg>
+      <i/>
+    </div>
+  );
+}
+
+function StoryVisual({chapter}: {chapter: (typeof chapters)[number]}) {
   const frameRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
   const tilt = (event: PointerEvent<HTMLDivElement>) => {
     const frame = frameRef.current;
-    if (!frame) return;
+    if (!frame || reducedMotion || event.pointerType !== 'mouse') return;
     const bounds = frame.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width - .5;
     const y = (event.clientY - bounds.top) / bounds.height - .5;
@@ -102,29 +118,17 @@ function StoryVisual({chapter, intro = false}: {chapter: (typeof chapters)[numbe
           className={`story-image story-image-${imageIndex + 1}`}
           key={image.src}
           initial={{opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 44 + imageIndex * 12, rotate: reducedMotion ? 0 : imageIndex % 2 ? 2 : -2}}
-          animate={intro ? {opacity: 1, y: 0, rotate: imageIndex === 0 ? -2 : 3} : undefined}
-          whileInView={intro ? undefined : {opacity: 1, y: 0, rotate: 0}}
-          viewport={{once: true, amount: .25}}
-          transition={{duration: reducedMotion ? 0 : .85, delay: reducedMotion ? 0 : imageIndex * .12, ease: [.22, 1, .36, 1]}}
+          animate={{opacity: 1, y: 0, rotate: imageIndex % 2 ? 3 : -2}}
+          transition={{duration: reducedMotion ? 0 : .85, delay: reducedMotion ? 0 : imageIndex * .12, ease: storyEase}}
           style={{position: 'absolute'}}
         >
           <div className="story-photo-surface">
-          <div className={'upright' in image ? `story-photo-upright ${image.upright === 'clockwise' ? 'story-photo-clockwise' : ''}` : 'story-photo-native'}>
-          <Image
-            src={image.src}
-            fill
-            sizes="(max-width: 900px) 88vw, 46vw"
-            quality={90}
-            priority={image.src === '/media/story-origin-augusto.jpg'}
-            alt={image.alt}
-          />
+            <div className={'upright' in image ? `story-photo-upright ${image.upright === 'clockwise' ? 'story-photo-clockwise' : ''}` : 'story-photo-native'}>
+              <Image src={image.src} fill sizes="(max-width: 900px) 88vw, 46vw" quality={90}
+                priority={image.src === '/media/story-origin-augusto.jpg'} alt={image.alt}/>
+            </div>
           </div>
-          </div>
-          {(chapter.layout === 'archive' || 'caption' in image) && (
-            <figcaption className="story-photo-caption">
-              {'caption' in image ? image.caption : imageIndex === 0 ? 'Augusto Ascencio · El origen' : 'Los inicios de nuestro legado'}
-            </figcaption>
-          )}
+          <figcaption className="story-photo-caption">{image.caption}</figcaption>
         </motion.figure>
       ))}
     </motion.div>
@@ -209,42 +213,32 @@ export function StoryScrollExperience() {
               exit={{opacity: 1, y: 0, filter: 'blur(0px)'}}
               transition={{duration: prefersReducedMotion ? .01 : .72, ease: [.22, 1, .36, 1]}}
             >
-              <StoryVisual chapter={chapter} intro={active <= 2}/>
+              <StoryVisual chapter={chapter}/>
               <motion.div
                 className="story-dialogue"
-                initial={active <= 2 && !prefersReducedMotion ? {opacity: 0, scale: .965, y: 24} : false}
+                initial={prefersReducedMotion ? false : {opacity: 0, scale: .965, y: 24}}
                 animate={{opacity: 1, scale: 1, y: 0}}
                 exit={{opacity: active === 0 ? 1 : 0, scale: 1, y: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0, ease: 'easeOut'}}}
-                transition={{duration: prefersReducedMotion ? .01 : .72, delay: active <= 2 && !prefersReducedMotion ? .72 : 0, ease: [.22, 1, .36, 1]}}
+                transition={{duration: prefersReducedMotion ? 0 : .72, delay: prefersReducedMotion ? 0 : .24, ease: storyEase}}
               >
-                <motion.article exit={{opacity: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0}}}>
-                {active === 1 && <div className="story-community-heading">
-                  <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="(max-width: 900px) 90px, 135px" alt=""/>
-                  <h2 className="story-community-title"><span>Un oficio que</span>{' '}<span>crece en</span>{' '}<em>comunidad</em></h2>
-                  <div className="story-legacy-ornament" aria-hidden="true"><i/><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/><path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/></svg><i/></div>
-                </div>}
-                {active === 2 && <div className="story-workshop-heading">
-                  <Image className="story-community-mountains" src="/media/story-community-mountains.png" width={2048} height={683} sizes="110px" alt=""/>
-                  <h2 className="story-workshop-title"><span>Nuestro pequeño</span>{' '}<em>gran comienzo.</em></h2>
-                  <div className="story-legacy-ornament" aria-hidden="true"><i/><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/><path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/></svg><i/></div>
-                </div>}
-                  {active === 0 ? <>
-                    <h1 className="story-legacy-heading"><span>El legado del maestro</span><strong>Augusto Ascencio</strong></h1>
-                    <div className="story-legacy-ornament" aria-hidden="true">
-                      <i/>
-                      <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
-                        <path d="M16 2 20 6 16 10 12 6ZM30 16 26 20 22 16 26 12ZM16 30 12 26 16 22 20 26ZM2 16 6 12 10 16 6 20Z" fill="currentColor"/>
-                        <path d="m16 8 8 8-8 8-8-8Z" stroke="currentColor" strokeWidth="1.7"/><path d="m16 12 4 4-4 4-4-4Z" fill="currentColor"/>
-                      </svg>
-                      <i/>
-                    </div>
+                <motion.article tabIndex={0} exit={{opacity: 0, transition: {duration: prefersReducedMotion ? .01 : .65, delay: 0}}}>
+                  <div className="story-community-heading">
+                    <Image className="story-community-mountains" src="/media/story-community-mountains.png"
+                      width={2048} height={683} sizes="(max-width: 900px) 90px, 135px" alt=""/>
+                    {active === 0
+                      ? <h1 className="story-community-title"><span>{chapter.heading[0]}</span>{' '}<em>{chapter.heading[1]}</em></h1>
+                      : <h2 className="story-community-title"><span>{chapter.heading[0]}</span>{' '}<em>{chapter.heading[1]}</em></h2>}
+                    <StoryOrnament/>
+                  </div>
+                  {active === 0 ? (
                     <div className="story-legacy-copy">
-                      <TypedStoryText text={chapter.text.split(' Por eso,')[0]} reducedMotion={Boolean(prefersReducedMotion)} delay={1.05}/>
-                      <TypedStoryText text={`Por eso,${chapter.text.split(' Por eso,')[1]}`} reducedMotion={Boolean(prefersReducedMotion)} delay={1.05 + chapter.text.split(' Por eso,')[0].length * .006}/>
+                      <TypedStoryText text={chapter.text.split(' Por eso,')[0]} reducedMotion={Boolean(prefersReducedMotion)} delay={.45}/>
+                      <TypedStoryText text={'Por eso,' + chapter.text.split(' Por eso,')[1]} reducedMotion={Boolean(prefersReducedMotion)}
+                        delay={.45 + chapter.text.split(' Por eso,')[0].length * .006}/>
                     </div>
-                  </> :
-                  <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={active <= 2 ? 1.05 : .16}/>
-                  }
+                  ) : (
+                    <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={.45}/>
+                  )}
                 </motion.article>
             {active === 0 && (
               <motion.div
