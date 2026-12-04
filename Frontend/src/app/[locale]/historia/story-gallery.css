@@ -112,20 +112,27 @@
 }
 
 .story-experience .story-narrator.story-later-mascot {
-  --narrator-width: clamp(122px, 11.6vw, 174px);
   position: absolute;
-  z-index: 10;
-  left: clamp(-62px, -4.4vw, -46px);
-  bottom: 18px;
+  z-index: 7;
+  left: 56%;
+  bottom: calc(var(--narrator-width) * -.42);
   transform: translateX(-50%);
-  filter: drop-shadow(0 5px 9px rgb(95 57 28 / 21%));
+  filter: drop-shadow(0 10px 16px rgb(95 57 28 / 18%));
 }
 
-.story-experience .story-chapter.is-reversed .story-later-mascot { left: calc(100% + clamp(46px, 4.4vw, 62px)); }
+.story-experience .story-narrator.story-mascot-generation {
+  top: calc(var(--narrator-width) * -.49);
+  right: 5%;
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
 
 .story-later-mascot .story-narrator-window { overflow: visible; aspect-ratio: auto; }
 .story-later-mascot .story-narrator-entry { height: auto; }
 .story-experience .story-later-mascot img { position: static; }
+.story-experience .story-mascot-generation img { transform: rotate(180deg); }
+.story-experience .story-narrator.story-mascot-present { left: 51%; }
 
 @media (max-width: 900px) {
   .story-experience .story-chapter .story-dialogue article {
@@ -165,12 +172,29 @@
     left: 50%;
   }
 
-  .story-experience .story-chapter .story-narrator.story-later-mascot {
-    --narrator-width: clamp(92px, 28vw, 112px);
-    top: auto;
-    bottom: calc(100% - 10px);
-    left: 50%;
+  .story-experience .story-chapter.is-later-scene {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    align-items: end;
+    padding: 0 4% 3%;
   }
+
+  .story-experience .is-later-scene .story-dialogue {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1;
+  }
+
+  .story-experience .story-chapter .story-narrator.story-later-mascot {
+    grid-area: 1 / 1 / 2 / 2;
+    top: auto;
+    right: auto;
+    bottom: calc(var(--narrator-width) * -.52);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .story-experience .story-chapter .story-mascot-generation img { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce), (hover: none) {
