@@ -86,15 +86,17 @@ function StoryNarrator({chapterIndex}: {chapterIndex: number}) {
 
   return (
     <div className={`story-narrator ${position}`} aria-hidden="true">
-      <motion.div
-        className="story-narrator-entry"
-        initial={reducedMotion ? false : {opacity: 0, y: entersFromTop ? '-105%' : '105%', rotate: entersFromTop ? -7 : 7}}
-        animate={{opacity: 1, y: 0, rotate: 0}}
-        exit={{opacity: 0, y: reducedMotion ? 0 : entersFromTop ? '-105%' : '105%', transition: {duration: reducedMotion ? 0 : .45, ease: storyEase}}}
-        transition={{duration: reducedMotion ? 0 : 1.05, delay: reducedMotion ? 0 : .28, ease: storyEase}}
-      >
-        <Image {...pose} sizes="(max-width: 900px) 155px, 340px" alt=""/>
-      </motion.div>
+      <div className="story-narrator-window">
+        <motion.div
+          className="story-narrator-entry"
+          initial={reducedMotion ? false : {opacity: 0, y: entersFromTop ? '-105%' : '105%', rotate: entersFromTop ? -7 : 7}}
+          animate={{opacity: 1, y: 0, rotate: 0}}
+          exit={{opacity: 0, y: reducedMotion ? 0 : entersFromTop ? '-105%' : '105%', transition: {duration: reducedMotion ? 0 : .45, ease: storyEase}}}
+          transition={{duration: reducedMotion ? 0 : 1.05, delay: reducedMotion ? 0 : .28, ease: storyEase}}
+        >
+          <Image {...pose} sizes="(max-width: 900px) 220px, 360px" alt=""/>
+        </motion.div>
+      </div>
     </div>
   );
 }
@@ -259,9 +261,9 @@ export function StoryScrollExperience() {
                     <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={.45}/>
                   )}
                 </motion.article>
-                {active === 0 && <StoryNarrator chapterIndex={active}/>}
+                {(active === 0 || active > 2) && <StoryNarrator chapterIndex={active}/>}
               </motion.div>
-              {active > 0 && <StoryNarrator chapterIndex={active}/>}
+              {(active === 1 || active === 2) && <StoryNarrator chapterIndex={active}/>}
             </motion.section>
           </AnimatePresence>
           <div className="story-stage-progress" aria-hidden="true"><motion.i style={{scaleX: narrativeProgress}}/></div>

@@ -66,24 +66,61 @@
   text-wrap: pretty;
 }
 
-.story-narrator-entry img {
+.story-experience .story-narrator {
+  --narrator-width: clamp(240px, 24vw, 350px);
+  width: var(--narrator-width);
+  height: auto;
+  aspect-ratio: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.story-narrator-window {
+  overflow: hidden;
+  aspect-ratio: 1.75;
+}
+
+.story-narrator-entry { position: relative; width: 100%; height: 100%; }
+
+.story-experience .story-narrator img {
+  position: absolute;
+  inset: 0 0 auto;
   display: block;
   width: 100%;
   height: auto;
+  animation: none;
 }
 
-.story-experience .story-narrator img { animation: none; }
+.story-experience .story-chapter.is-first-scene .story-dialogue .story-first-mascot {
+  right: clamp(-150px, -8vw, -65px);
+  bottom: clamp(-55px, -4vw, -27px);
+  width: var(--narrator-width);
+}
+
+.story-experience .story-chapter.is-second-scene .story-second-mascot {
+  top: 0;
+  left: max(0px, 2vw);
+  width: var(--narrator-width);
+}
+
+.story-experience .story-second-mascot img { inset: auto 0 0; }
+
+.story-experience .story-third-mascot {
+  left: 47%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
 
 .story-later-mascot {
   position: absolute;
   z-index: 7;
-  left: 50%;
-  bottom: 4%;
-  width: clamp(145px, 13vw, 210px);
+  left: clamp(-76px, -5vw, -45px);
+  bottom: clamp(-64px, -4vw, -32px);
   transform: translateX(-50%);
   filter: drop-shadow(0 10px 16px rgb(95 57 28 / 18%));
-  pointer-events: none;
 }
+
+.story-chapter.is-reversed .story-later-mascot { left: calc(100% + clamp(45px, 5vw, 76px)); }
 
 @media (max-width: 900px) {
   .story-experience .story-chapter .story-dialogue article {
@@ -105,10 +142,28 @@
     height: min(46%, 72vw);
   }
 
-  .story-later-mascot {
-    top: 41%;
+  .story-experience .story-narrator { --narrator-width: clamp(154px, 49vw, 220px); }
+
+  .story-experience .story-chapter.is-first-scene .story-dialogue .story-first-mascot {
+    right: -38px;
+    bottom: -55px;
+  }
+
+  .story-experience .story-chapter.is-second-scene .story-second-mascot {
+    top: 0;
+    left: -14px;
+  }
+
+  .story-experience .story-third-mascot {
+    top: 38%;
     bottom: auto;
-    width: clamp(98px, 29vw, 128px);
+    left: 50%;
+  }
+
+  .story-experience .story-chapter .story-later-mascot {
+    top: auto;
+    bottom: calc(100% - 16px);
+    left: 50%;
   }
 }
 
