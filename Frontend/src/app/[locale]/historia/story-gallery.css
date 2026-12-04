@@ -113,7 +113,7 @@
 
 .story-experience .story-narrator.story-later-mascot {
   position: absolute;
-  z-index: 7;
+  z-index: 12;
   left: 56%;
   bottom: calc(var(--narrator-width) * -.42);
   transform: translateX(-50%);
