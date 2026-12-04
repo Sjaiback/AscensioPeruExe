@@ -18,14 +18,29 @@ const links = [
   ['contact', '/contacto']
 ] as const;
 
+const storefrontRoutes = [
+  ['home', '/'],
+  ['catalog', '/catalogo'],
+  ['homeware', '/catalogo?categoria=Deco%20y%20hogar'],
+  ['about', '/acerca-de-nosotros'],
+  ['story', '/historia']
+] as const;
+
+const storeLabels = {
+  es: ['Inicio', 'Prendas de Alpaca', 'Deco y Hogar', 'Acerca de nosotros', 'Nuestra historia'],
+  en: ['Home', 'Alpaca Clothing', 'Decor & Home', 'About us', 'Our story'],
+  it: ['Home', 'Abbigliamento in alpaca', 'Decoro e casa', 'Chi siamo', 'La nostra storia'],
+  fr: ['Accueil', 'Vêtements en alpaga', 'Déco et maison', 'À propos de nous', 'Notre histoire'],
+  pl: ['Start', 'Odzież z alpaki', 'Dekoracje i dom', 'O nas', 'Nasza historia']
+} as const;
+
 export function SiteHeader({storefront = true}:{storefront?: boolean}) {
   const t = useTranslations('Navigation');
   const locale=useLocale();
   const pathname=usePathname();
   const isHome=pathname==='/';
-  const storeLabels:Record<string,string[]>={es:['Inicio','Mujer','Bebé & hogar','Colecciones','Nuestras fibras','Nuestra historia','Sostenibilidad'],en:['Home','Women','Baby & home','Collections','Our fibres','Our story','Sustainability'],it:['Home','Donna','Bebè & casa','Collezioni','Le nostre fibre','La nostra storia','Sostenibilità'],fr:['Accueil','Femme','Bébé & maison','Collections','Nos fibres','Notre histoire','Durabilité'],pl:['Start','Kobiety','Dziecko i dom','Kolekcje','Nasze włókna','Nasza historia','Zrównoważenie']};
-  const labels=storeLabels[locale]??storeLabels.en;
-  const storefrontLinks=[['home','/',labels[0]],['women','/catalogo',labels[1]],['homeware','/catalogo',labels[2]],['story','/historia',labels[5]]] as const;
+  const labels=storeLabels[locale as keyof typeof storeLabels]??storeLabels.en;
+  const storefrontLinks=storefrontRoutes.map(([key,href], index)=>[key,href,labels[index]] as const);
   const activeLinks=storefront?storefrontLinks:links.map(([key,href])=>[key,href,t(key)] as const);
   const [compact, setCompact] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
@@ -64,11 +79,11 @@ export function SiteHeader({storefront = true}:{storefront?: boolean}) {
       </Link>
 
       <nav className="desktop-navigation" aria-label="Navegación principal">
-        {activeLinks.map(([key, href, label]) => {const hasFlyout=key==='women'||key==='homeware'; return <span className={`nav-item ${hasFlyout?'has-flyout':''}`} onMouseEnter={hasFlyout?openMega:undefined} onMouseLeave={hasFlyout?scheduleMegaClose:undefined} key={key}><Link href={href}>{label}</Link></span>;})}
+        {activeLinks.map(([key, href, label]) => {const hasFlyout=key==='catalog'; return <span className={`nav-item ${hasFlyout?'has-flyout':''}`} onMouseEnter={hasFlyout?openMega:undefined} onMouseLeave={hasFlyout?scheduleMegaClose:undefined} key={key}><Link href={href}>{label}</Link></span>;})}
       </nav>
 
       {storefront&&<div className={`nav-mega ${megaOpen?'is-open':''}`} onMouseEnter={openMega} onMouseLeave={scheduleMegaClose} aria-label="Categorías de la colección">
-        <div className="nav-mega-links"><Link href="/catalogo">Novedades</Link><Link href="/catalogo">Ofertas y descuentos</Link><Link href="/catalogo">Ver toda la colección</Link><div className="nav-mega-help"><strong>¿Necesitas ayuda?</strong><span>Te asesoramos para elegir tu pieza.</span><Link href="/contacto">Contáctanos</Link></div></div>
+        <div className="nav-mega-links"><Link href="/catalogo">Novedades</Link><Link href="/catalogo">Ofertas y descuentos</Link><Link href="/catalogo">Ver toda la colección</Link></div>
         <div className="nav-mega-categories">{megaCategories.map(category=><Link className="nav-mega-category" key={category.name} href={`/catalogo?categoria=${encodeURIComponent(category.name)}`}><span className="nav-mega-category-image"><Image src={category.image} fill sizes="72px" alt=""/></span><span>{category.name}</span></Link>)}</div>
       </div>}
 

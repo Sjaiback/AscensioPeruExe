@@ -8,15 +8,11 @@ import type {Product} from '@/lib/catalog';
 import {ProductCard} from './product-card';
 import {useCart} from './cart-provider';
 
-export function CatalogExperience({products}:{products:Product[]}){
+export function CatalogExperience({products, initialCategory}:{products:Product[]; initialCategory?:string}){
   const t=useTranslations('Commerce');
   const {stockFor}=useCart();
-  const categories=['all',...Array.from(new Set(products.filter(p=>p.public&&stockFor(p)>0).map(p=>p.category)))];
-  const [category,setCategory]=useState(()=>{
-    if(typeof window==='undefined')return 'all';
-    const requested=new URLSearchParams(window.location.search).get('categoria');
-    return requested&&categories.includes(requested)?requested:'all';
-  });
+  const categories=['all',...Array.from(new Set(['Deco y hogar',...products.filter(p=>p.public&&stockFor(p)>0).map(p=>p.category)]))];
+  const [category,setCategory]=useState(()=>initialCategory&&categories.includes(initialCategory)?initialCategory:'all');
   const [query,setQuery]=useState('');
   const [sort,setSort]=useState('featured');
   const [leadOpen,setLeadOpen]=useState(false);
