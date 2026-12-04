@@ -509,7 +509,7 @@ func (s *Store) CreateCheckoutOrder(ctx context.Context, cart map[string]int, co
 		}
 		var li lockedItem
 		var countriesCSV string
-		err := tx.QueryRow(ctx, `SELECT slug,name,category,price,image,fiber,summary,stock,active,countries,visibility FROM products WHERE slug=$1 LIMIT 1 FOR UPDATE`, slug).
+		err := tx.QueryRow(ctx, `SELECT slug,name,category,price,image,COALESCE(fiber,''),COALESCE(summary,''),stock,active,countries,visibility FROM products WHERE slug=$1 LIMIT 1 FOR UPDATE`, slug).
 			Scan(&li.Slug, &li.Name, &li.Category, &li.Price, &li.Image, &li.Fiber, &li.Summary, &li.Stock, &li.Active, &countriesCSV, &li.Visibility)
 		if err != nil {
 			return nil, errors.New("Una pieza del carrito ya no está disponible.")

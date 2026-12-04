@@ -86,7 +86,8 @@ func TestCommerceBridgeIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = shop.Exec(ctx, `UPDATE products SET slug='prenda-prueba',name='Prenda de prueba',stock=2,price=100,active=true,visibility='public',countries='PE'`)
+	// Publication stores an unspecified fiber as NULL; this must not prevent checkout.
+	_, err = shop.Exec(ctx, `UPDATE products SET slug='prenda-prueba',name='Prenda de prueba',stock=2,price=100,active=true,visibility='public',countries='PE',fiber=NULL`)
 	if err != nil {
 		t.Fatal(err)
 	}
