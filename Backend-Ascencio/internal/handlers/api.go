@@ -116,7 +116,7 @@ func (a *App) handleAPIProducts(c *Ctx) {
 	}
 	products := make([]apiProduct, 0, len(items))
 	for _, item := range items {
-		products = append(products, apiProductFrom(item))
+		products = append(products, a.productWithGallery(item))
 	}
 	a.writeAPI(c.W, http.StatusOK, map[string]any{"products": products, "locale": c.Locale, "country": c.Country})
 }
@@ -132,7 +132,7 @@ func (a *App) handleAPIProduct(c *Ctx, slug string) {
 		a.writeAPI(c.W, http.StatusNotFound, map[string]string{"error": "Producto no encontrado."})
 		return
 	}
-	a.writeAPI(c.W, http.StatusOK, apiProductFrom(p))
+	a.writeAPI(c.W, http.StatusOK, a.productWithGallery(p))
 }
 
 type apiCustomer struct {
