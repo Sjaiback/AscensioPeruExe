@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import {AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform} from 'motion/react';
+import {AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll} from 'motion/react';
 import {type PointerEvent, useRef, useState} from 'react';
 
 const chapters = [
@@ -71,6 +71,33 @@ const chapters = [
 ] as const;
 
 const storyEase = [.22, 1, .36, 1] as const;
+
+const narratorPoses = [
+  {src: '/media/mascot-narrating.png', width: 1254, height: 1254, position: 'story-first-mascot'},
+  {src: '/media/mascot-upside-down.png', width: 1152, height: 1390, position: 'story-second-mascot'},
+  {src: '/media/mascot-workshop-cheerful.png', width: 1191, height: 1320, position: 'story-third-mascot'},
+  {src: '/media/mascot-narrating.png', width: 1254, height: 1254, position: 'story-later-mascot'}
+];
+
+function StoryNarrator({chapterIndex}: {chapterIndex: number}) {
+  const reducedMotion = useReducedMotion();
+  const {position, ...pose} = narratorPoses[chapterIndex] ?? narratorPoses[3];
+  const entersFromTop = chapterIndex === 1;
+
+  return (
+    <div className={`story-narrator ${position}`} aria-hidden="true">
+      <motion.div
+        className="story-narrator-entry"
+        initial={reducedMotion ? false : {opacity: 0, y: entersFromTop ? '-105%' : '105%', rotate: entersFromTop ? -7 : 7}}
+        animate={{opacity: 1, y: 0, rotate: 0}}
+        exit={{opacity: 0, y: reducedMotion ? 0 : entersFromTop ? '-105%' : '105%', transition: {duration: reducedMotion ? 0 : .45, ease: storyEase}}}
+        transition={{duration: reducedMotion ? 0 : 1.05, delay: reducedMotion ? 0 : .28, ease: storyEase}}
+      >
+        <Image {...pose} sizes="(max-width: 900px) 155px, 340px" alt=""/>
+      </motion.div>
+    </div>
+  );
+}
 
 function StoryOrnament() {
   return (
@@ -173,19 +200,11 @@ export function StoryScrollExperience() {
   const prefersReducedMotion = useReducedMotion();
   const [active, setActive] = useState(0);
   const [backgroundReady, setBackgroundReady] = useState(false);
-  const [isTravelling, setIsTravelling] = useState(false);
   const {scrollYProgress: narrativeProgress} = useScroll({target: narrativeRef, offset: ['start start', 'end end']});
-  const guideStops = [0, .105, .166, .272, .333, .438, .5, .605, .666, .772, .833, .938, 1];
-  const guideY = useTransform(narrativeProgress, guideStops, ['-4vh', '-4vh', '8vh', '8vh', '21vh', '21vh', '34vh', '34vh', '47vh', '47vh', '60vh', '60vh', '70vh']);
-  const guideX = useTransform(narrativeProgress, guideStops, ['-37vw', '-37vw', '35vw', '35vw', '-37vw', '-37vw', '35vw', '35vw', '-37vw', '-37vw', '35vw', '35vw', '-37vw']);
-  const guideRotate = useTransform(narrativeProgress, [0, 1], [-18, 22]);
-  const guideOpacity = useTransform(narrativeProgress, [0, .025, .96, 1], [0, 1, 1, 0]);
 
   useMotionValueEvent(narrativeProgress, 'change', (latest) => {
     const next = Math.max(0, Math.min(chapters.length - 1, Math.floor(latest * chapters.length)));
-    const chapterPhase = latest * chapters.length % 1;
     setActive((current) => current === next ? current : next);
-    setIsTravelling((current) => current === (chapterPhase > .63) ? current : chapterPhase > .63);
   });
 
   const chapter = chapters[active];
@@ -240,91 +259,9 @@ export function StoryScrollExperience() {
                     <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={.45}/>
                   )}
                 </motion.article>
-            {active === 0 && (
-              <motion.div
-                className="story-first-mascot"
-                key="first-scene-mascot"
-                initial={{opacity: 0}}
-                animate={{opacity: 1}}
-                transition={{duration: prefersReducedMotion ? .01 : .45, delay: prefersReducedMotion ? 0 : .5}}
-                exit={{opacity: 1, transition: {duration: 0, delay: 0}}}
-                aria-label="Alpaca saludando y presentando la historia"
-              >
-                <motion.div
-                  className="story-first-mascot-rise"
-                  initial={{y: prefersReducedMotion ? '10%' : '105%', rotate: prefersReducedMotion ? 0 : 7}}
-                  animate={{y: '10%', rotate: 0}}
-                  exit={{y: prefersReducedMotion ? '10%' : '105%', rotate: 0, opacity: prefersReducedMotion ? 0 : 1, transition: {duration: prefersReducedMotion ? .01 : .85, delay: 0, ease: [.4, 0, .8, .2]}}}
-                  transition={{duration: prefersReducedMotion ? .01 : 1.05, delay: prefersReducedMotion ? 0 : .5, ease: [.2, .82, .2, 1]}}
-                >
-                  <div className="story-first-mascot-facing">
-                  <Image
-                    src="/media/mascot-narrating.png"
-                    width={1254}
-                    height={1254}
-                    sizes="(max-width: 900px) 245px, 400px"
-                    alt=""
-                  />
-                  </div>
-                </motion.div>
+                {active === 0 && <StoryNarrator chapterIndex={active}/>}
               </motion.div>
-            )}
-              </motion.div>
-          {active === 1 && (
-            <motion.div
-              className="story-second-mascot"
-              initial={{y: prefersReducedMotion ? 0 : '-115%', opacity: prefersReducedMotion ? 0 : 1}}
-              animate={{y: 0, opacity: 1}}
-              exit={{y: prefersReducedMotion ? 0 : '-115%', opacity: prefersReducedMotion ? 0 : 1, transition: {duration: prefersReducedMotion ? .01 : .85, delay: 0}}}
-              transition={{duration: prefersReducedMotion ? .01 : 1.1, delay: prefersReducedMotion ? 0 : .15, ease: [.2, .82, .2, 1]}}
-              aria-label="Alpaca entrando desde arriba para contar nuestra historia en comunidad"
-            >
-              <Image src="/media/mascot-upside-down.png" width={1152} height={1390} sizes="(max-width: 900px) 180px, 330px" alt=""/>
-            </motion.div>
-          )}
-          {active === 2 && (
-            <motion.div
-              className="story-third-mascot"
-              initial={{opacity: prefersReducedMotion ? 1 : 0, y: prefersReducedMotion ? 0 : 120, scale: .94}}
-              animate={{opacity: 1, y: 0, scale: 1}}
-              exit={{opacity: 0, y: prefersReducedMotion ? 0 : 120, transition: {duration: prefersReducedMotion ? .01 : .7, ease: [.4, 0, .8, .2]}}}
-              transition={{duration: prefersReducedMotion ? 0 : .95, delay: prefersReducedMotion ? 0 : .45, ease: [.22, 1, .36, 1]}}
-              aria-label="Alpaca narrando entre las fotografías del taller y el globo de texto"
-            >
-              <Image src="/media/mascot-workshop-cheerful.png" width={1191} height={1320} sizes="(max-width: 900px) 150px, 30vw" alt=""/>
-            </motion.div>
-          )}
-          {active > 2 && (
-            <motion.div
-              className={`story-mascot ${isTravelling ? 'is-travelling' : 'is-narrating'}`}
-              style={{x: guideX, y: guideY, rotate: guideRotate, opacity: guideOpacity}}
-              aria-label={isTravelling ? 'Alpaca deslizándose hacia el siguiente capítulo' : 'Alpaca narrando la historia'}
-            >
-              <motion.div
-                initial={false}
-                exit={{y: prefersReducedMotion ? 0 : '110vh', opacity: prefersReducedMotion ? 0 : 1, transition: {duration: prefersReducedMotion ? .01 : .85, delay: 0, ease: [.4, 0, .8, .2]}}}
-              >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  className="story-mascot-pose"
-                  key={isTravelling ? 'sliding' : 'narrating'}
-                  initial={{opacity: 0, scale: .88}}
-                  animate={{opacity: 1, scale: 1}}
-                  exit={{opacity: 0, scale: .92}}
-                  transition={{duration: .25, ease: 'easeOut'}}
-                >
-                  <Image
-                    src={isTravelling ? '/media/mascot-sliding.png' : '/media/mascot-narrating.png'}
-                    width={1254}
-                    height={1254}
-                    sizes="(max-width: 900px) 110px, 180px"
-                    alt=""
-                  />
-                </motion.div>
-              </AnimatePresence>
-              </motion.div>
-            </motion.div>
-          )}
+              {active > 0 && <StoryNarrator chapterIndex={active}/>}
             </motion.section>
           </AnimatePresence>
           <div className="story-stage-progress" aria-hidden="true"><motion.i style={{scaleX: narrativeProgress}}/></div>

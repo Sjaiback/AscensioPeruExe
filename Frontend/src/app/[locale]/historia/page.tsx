@@ -8,5 +8,5 @@ type Props = {params: Promise<{locale: string}>};
 
 export default async function HistoryPage({params}: Props) {
   await prepareLocalizedPage(params);
-  return <><SiteHeader/><StoryScrollExperience/><SiteFooter story/></>;
+  return <><SiteHeader/><StoryScrollExperience/><SiteFooter/></>;
 }
