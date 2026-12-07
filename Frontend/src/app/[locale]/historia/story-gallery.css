@@ -30,9 +30,14 @@
   height: auto;
 }
 
+.story-experience .story-chapter.is-first-scene .story-dialogue {
+  translate: clamp(-36px, -1.875vw, -6px) 0;
+}
+
 .story-experience .story-chapter .story-dialogue article {
-  max-height: calc(100svh - var(--story-content-top) - 50px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
+  padding: clamp(16px, 3.2svh, 36px) clamp(20px, 2.5vw, 46px);
   border: 1px solid rgb(176 127 82 / 22%);
   border-radius: 44px;
   background: #fff6e8 url('/media/story-paper-grain.svg') repeat;
@@ -50,7 +55,7 @@
 
 .story-experience .story-chapter .story-community-title {
   color: #79290f;
-  font: 600 clamp(2rem, 3.75vw, 4.4rem)/1.02 var(--font-warm-serif), Georgia, serif;
+  font: 600 clamp(1.75rem, min(3.3vw, 5.5svh), 3.8rem)/1.05 var(--font-warm-serif), Georgia, serif;
   letter-spacing: -.035em;
   text-wrap: balance;
 }
@@ -61,12 +66,13 @@
   max-width: none;
   margin-inline: 0;
   color: #513a2d;
-  font: 400 clamp(1.1rem, 1.5vw, 1.6rem)/1.45 var(--font-warm-serif), Georgia, serif;
+  font: 400 clamp(1rem, min(1.35vw, 2.55svh), 1.5rem)/1.4 var(--font-warm-serif), Georgia, serif;
   text-align: left;
   text-wrap: pretty;
 }
 
 .story-experience .story-narrator {
+  z-index: 20;
   --narrator-width: clamp(240px, 24vw, 350px);
   width: var(--narrator-width);
   height: auto;
@@ -91,16 +97,21 @@
   animation: none;
 }
 
-.story-experience .story-chapter.is-first-scene .story-dialogue .story-first-mascot {
-  right: clamp(-150px, -8vw, -65px);
-  bottom: clamp(-55px, -4vw, -27px);
-  width: var(--narrator-width);
+.story-experience .story-chapter.is-first-scene .story-narrator.story-first-mascot {
+  --narrator-width: clamp(265px, 25vw, 380px);
+  right: calc(min(0px, (var(--page-width) - 100vw) / 2) - var(--narrator-width) * .015 - 72px);
+  bottom: 0;
 }
 
 .story-experience .story-chapter.is-second-scene .story-second-mascot {
-  top: 0;
+  top: -32px;
   left: max(0px, 2vw);
   width: var(--narrator-width);
+}
+
+.story-experience .story-second-mascot .story-narrator-window {
+  aspect-ratio: auto;
+  height: calc(var(--narrator-width) / 1.75 + 32px);
 }
 
 .story-experience .story-second-mascot img { inset: auto 0 0; }
@@ -113,7 +124,6 @@
 
 .story-experience .story-narrator.story-later-mascot {
   position: absolute;
-  z-index: 12;
   left: 56%;
   bottom: calc(var(--narrator-width) * -.42);
   transform: translateX(-50%);
@@ -122,31 +132,29 @@
 
 @media (min-width: 901px) {
   .story-experience .story-narrator.story-mascot-generation {
-    --narrator-width: clamp(136px, 11vw, 210px);
-    top: 50%;
+    top: calc(var(--narrator-width) * -.49);
     right: auto;
     bottom: auto;
-    left: 52%;
-    transform: translate(-50%, -50%);
+    left: 50%;
+    transform: translateX(-50%);
   }
+
+  .story-experience .story-mascot-generation img { transform: rotate(180deg); }
 }
 
 .story-later-mascot .story-narrator-window { overflow: visible; aspect-ratio: auto; }
 .story-later-mascot .story-narrator-entry { height: auto; }
 .story-experience .story-later-mascot img { position: static; }
-.story-experience .story-mascot-generation img { transform: none; }
 .story-experience .story-narrator.story-mascot-present { left: 51%; }
 
 @media (max-width: 900px) {
   .story-experience .story-chapter .story-dialogue article {
-    max-height: 44svh;
     padding: 16px 20px;
     border-radius: 28px;
   }
 
-  .story-experience .story-chapter.is-first-scene .story-dialogue article { max-height: 53svh; }
   .story-experience .story-chapter .story-community-title { font-size: clamp(1.55rem, 4.6vw, 2.65rem); }
-  .story-experience .story-dialogue .story-chapter-text { font-size: 1.02rem; line-height: 1.35; }
+  .story-experience .story-dialogue .story-chapter-text { font-size: clamp(.875rem, 2.1svh, 1.02rem); line-height: 1.35; }
   .story-experience .story-photo-caption { font-size: clamp(.65rem, 1.9vw, .87rem); }
 
   .story-experience :is(.story-visual-export, .story-visual-generation, .story-visual-present) {
@@ -159,13 +167,11 @@
 
   .story-experience .story-narrator { --narrator-width: clamp(154px, 49vw, 220px); }
 
-  .story-experience .story-chapter.is-first-scene .story-dialogue .story-first-mascot {
-    right: -38px;
-    bottom: -55px;
+  .story-experience .story-chapter.is-first-scene .story-narrator.story-first-mascot {
+    --narrator-width: clamp(174px, 50vw, 232px);
   }
 
   .story-experience .story-chapter.is-second-scene .story-second-mascot {
-    top: 0;
     left: -14px;
   }
 
@@ -202,4 +208,50 @@
 
 @media (prefers-reduced-motion: reduce), (hover: none) {
   .story-experience .story-visual:hover .story-image img { transform: none; }
+}
+
+.story-experience .story-community-heading .story-legacy-ornament {
+  margin-block: clamp(7px, 1.8svh, 16px);
+}
+
+.story-experience .story-legacy-copy .story-chapter-text + .story-chapter-text {
+  margin-top: clamp(8px, 1.6svh, 14px);
+}
+
+@media (max-width: 900px) {
+  .story-experience .story-chapter.is-first-scene .story-dialogue {
+    bottom: max(68px, 8svh);
+  }
+}
+
+@media (min-width: 901px) and (max-height: 700px) {
+  .story-experience .story-chapter {
+    padding-block: 14px;
+  }
+
+  .story-experience .story-chapter .story-dialogue article {
+    padding-block: 12px;
+  }
+
+  .story-experience .story-chapter .story-community-title {
+    font-size: clamp(1.55rem, 4.2svh, 2.4rem);
+  }
+
+  .story-experience .story-dialogue .story-chapter-text {
+    line-height: 1.3;
+  }
+
+  .story-experience .story-community-heading .story-legacy-ornament {
+    margin-block: 6px;
+  }
+}
+
+@media (max-width: 550px) {
+  .story-experience .story-chapter .story-dialogue article {
+    padding: 12px 16px;
+  }
+
+  .story-experience .story-legacy-copy .story-chapter-text + .story-chapter-text {
+    max-width: none;
+  }
 }

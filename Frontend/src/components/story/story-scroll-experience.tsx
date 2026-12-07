@@ -264,9 +264,8 @@ export function StoryScrollExperience() {
                     <TypedStoryText text={chapter.text} reducedMotion={Boolean(prefersReducedMotion)} delay={.45}/>
                   )}
                 </motion.article>
-                {active === 0 && <StoryNarrator chapterIndex={active}/>}
               </motion.div>
-              {active > 0 && <StoryNarrator chapterIndex={active}/>}
+              <StoryNarrator chapterIndex={active}/>
             </motion.section>
           </AnimatePresence>
           <div className="story-stage-progress" aria-hidden="true"><motion.i style={{scaleX: narrativeProgress}}/></div>
