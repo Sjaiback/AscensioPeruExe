@@ -86,7 +86,7 @@ try{
  if($taskSandbox){$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD='true'}else{$env:ERP_ALLOW_WEAK_LOCAL_PASSWORD=$null}
  Start-LocalService 'erp' 5000 (Join-Path $taskRoot 'Backend-Trazabilidad') (Join-Path $taskRuntime 'erp.exe') @()
  $env:PORT='3000'
- Start-LocalService 'frontend' 3000 (Join-Path $taskRoot 'Frontend') $taskNode @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--hostname','127.0.0.1','--port','3000')
+ Start-LocalService 'frontend' 3000 (Join-Path $taskRoot 'Frontend') $taskNode @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--webpack','--hostname','127.0.0.1','--port','3000')
 }finally{foreach($taskKey in $taskPrevious.Keys){[Environment]::SetEnvironmentVariable($taskKey,$taskPrevious[$taskKey])}}
 foreach($taskURL in @('http://127.0.0.1:8080/api/v1/products','http://127.0.0.1:5000/','http://127.0.0.1:3000/es')){
  $taskDeadline=[DateTime]::UtcNow.AddSeconds(30)

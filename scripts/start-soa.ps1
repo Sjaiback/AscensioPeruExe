@@ -186,7 +186,7 @@ try{
  $env:SESSION_SECRET=$null;$env:ERP_ADMIN_USER=$null;$env:ERP_ADMIN_PASSWORD=$null
  if(-not(Get-TaskListener 3000).Count){
   $taskNode=(Get-Command node -ErrorAction Stop).Source
-  $taskStarted+=Start-TaskProcess 'frontend' $taskNode (Join-Path $taskRoot 'Frontend') @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--hostname','127.0.0.1','--port','3000')
+  $taskStarted+=Start-TaskProcess 'frontend' $taskNode (Join-Path $taskRoot 'Frontend') @((Join-Path $taskRoot 'Frontend\node_modules\next\dist\bin\next'),'dev','--webpack','--hostname','127.0.0.1','--port','3000')
  }
  Wait-TaskURL 'http://127.0.0.1:3000/es' @{} 180
  foreach($taskProc in $taskStarted){if($taskProc.HasExited){throw 'Un servicio terminó durante el arranque. Revisa .local-runtime/soa.'}}
