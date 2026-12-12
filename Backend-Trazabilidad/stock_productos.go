@@ -43,14 +43,27 @@ func adjustWebOrderProductStock(tx *RebindTx, order, action string) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	type orderLine struct {
+		item    int
+		product string
+		qty     float64
+	}
+	var lines []orderLine
 	for rows.Next() {
-		var item int
-		var product string
-		var qty float64
-		if err := rows.Scan(&item, &product, &qty); err != nil {
+		var line orderLine
+		if err := rows.Scan(&line.item, &line.product, &line.qty); err != nil {
+			rows.Close()
 			return err
 		}
+		lines = append(lines, line)
+	}
+	// La transacción de PostgreSQL usa una sola conexión. Libérala antes de escribir.
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, line := range lines {
+		item, product, qty := line.item, line.product, line.qty
 		if qty <= 0 {
 			continue
 		}
@@ -110,7 +123,7 @@ func adjustWebOrderProductStock(tx *RebindTx, order, action string) error {
 			return err
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (a *App) hStockProductos(w http.ResponseWriter, r *http.Request) {
